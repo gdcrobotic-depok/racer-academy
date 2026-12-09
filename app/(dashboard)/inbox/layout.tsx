@@ -5,6 +5,7 @@ import { SettingsTabs, type SettingsTab } from "@/components/settings/settings-t
 const TABS: (SettingsTab & { permission: "inbox:access" | "settings:manage" })[] = [
   { href: "/inbox", label: "Chats", permission: "inbox:access", exact: true },
   { href: "/inbox/agent", label: "WhatsApp AI", permission: "settings:manage" },
+  { href: "/inbox/knowledge", label: "Knowledge base", permission: "settings:manage" },
   { href: "/inbox/templates", label: "Message templates", permission: "settings:manage" },
 ];
 

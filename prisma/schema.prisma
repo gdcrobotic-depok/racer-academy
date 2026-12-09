@@ -444,6 +444,20 @@ enum WaAgentRunStatus {
   FAILED // the run itself errored
 }
 
+/// Where a knowledge-base entry came from.
+enum KbSource {
+  MANUAL // written by staff
+  DATABASE // generated from Racer Academy data (branches, courses, price plans)
+  WEBSITE // crawled from racerrobotic.id
+  WHATSAPP // distilled by AI from WhatsApp chats (always starts as a draft)
+}
+
+enum KbStatus {
+  ACTIVE // the AI agent may use it
+  DRAFT // waits for staff review
+  ARCHIVED // kept for history, never used
+}
+
 // -----------------------------------------------------------------------------
 // ORGANISATION & IDENTITY
 // -----------------------------------------------------------------------------
@@ -494,6 +508,7 @@ model Branch {
   whatsappMessages    WhatsAppMessage[]
   waAgentRuns         WaAgentRun[]
   waKnowledge         WaKnowledge[]
+  knowledgeEntries    KnowledgeEntry[]
   auditLogs           AuditLog[]
 
   @@map("branches")
@@ -546,6 +561,8 @@ model Profile {
   periodsClosed       FiscalPeriod[]
   whatsappSent        WhatsAppMessage[]
   waAgentDecisions    WaAgentRun[]
+  knowledgeEdited     KnowledgeEntry[]
+  knowledgeSyncs      KnowledgeSyncRun[]
   auditLogs           AuditLog[]
 
   @@map("profiles")
@@ -2260,7 +2277,7 @@ model WaAgentRun {
   @@map("wa_agent_runs")
 }
 
-/// FAQ / policies the WhatsApp agent may quote. branchId NULL = every branch.
+/// Old FAQ table, replaced by KnowledgeEntry (rows copied in 17_knowledge_base.sql). Unused; drop later.
 model WaKnowledge {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   branchId  String?  @map("branch_id") @db.Uuid
@@ -2284,9 +2301,69 @@ model WaAgentSettings {
   autopilot         Boolean  @default(false)
   /// Extra house rules added to every agent's instructions.
   extraInstructions String?  @map("extra_instructions")
+  /// Nightly: refresh knowledge from the database and racerrobotic.id.
+  kbAutoSync         Boolean  @default(true) @map("kb_auto_sync")
+  /// Nightly: let AI turn new WhatsApp chats into draft knowledge (uses tokens).
+  kbAutoMineWhatsapp Boolean  @default(false) @map("kb_auto_mine_whatsapp")
   updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@map("wa_agent_settings")
+}
+
+/// AI knowledge base: what the WhatsApp agent may tell leads and families. One entry
+/// = one topic (a Q&A, a course, a website section). Searched with Postgres full-text
+/// search (GIN index on to_tsvector('indonesian', title || ' ' || content), see
+/// 17_knowledge_base.sql). Synced entries (DATABASE / WEBSITE / WHATSAPP) are keyed by
+/// (source, sourceRef); once staff edit one, syncs leave it alone (staffEdited).
+model KnowledgeEntry {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  branchId    String?   @map("branch_id") @db.Uuid // NULL = every branch
+  source      KbSource
+  /// Stable key of a synced entry: "course:SCR-1", "web:/program.html#2", "wa:<hash>". NULL for manual.
+  sourceRef   String?   @map("source_ref") @db.VarChar(300)
+  sourceUrl   String?   @map("source_url")
+  title       String
+  /// May be empty only for a DRAFT (a question parents ask that still needs an answer).
+  content     String
+  status      KbStatus  @default(ACTIVE)
+  staffEdited Boolean   @default(false) @map("staff_edited")
+  contentHash String?   @map("content_hash") @db.VarChar(64)
+  /// How often the agent pulled this entry into a reply.
+  useCount    Int       @default(0) @map("use_count")
+  lastUsedAt  DateTime? @map("last_used_at") @db.Timestamptz(6)
+  syncedAt    DateTime? @map("synced_at") @db.Timestamptz(6)
+  updatedById String?   @map("updated_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch    Branch?  @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  updatedBy Profile? @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@unique([source, sourceRef])
+  @@index([status, source])
+  @@map("kb_entries")
+}
+
+/// One knowledge-base sync (database, website or WhatsApp mining), started by cron or staff.
+model KnowledgeSyncRun {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  source        KbSource
+  status        String    @db.VarChar(10) // RUNNING | SUCCESS | FAILED
+  created       Int       @default(0)
+  updated       Int       @default(0)
+  archived      Int       @default(0)
+  unchanged     Int       @default(0)
+  message       String?
+  inputTokens   Int       @default(0) @map("input_tokens")
+  outputTokens  Int       @default(0) @map("output_tokens")
+  triggeredById String?   @map("triggered_by_id") @db.Uuid // NULL = cron
+  startedAt     DateTime  @default(now()) @map("started_at") @db.Timestamptz(6)
+  finishedAt    DateTime? @map("finished_at") @db.Timestamptz(6)
+
+  triggeredBy Profile? @relation(fields: [triggeredById], references: [id], onDelete: SetNull)
+
+  @@index([source, startedAt(sort: Desc)])
+  @@map("kb_sync_runs")
 }
 
 model AuditLog {

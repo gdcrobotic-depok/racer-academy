@@ -4,6 +4,7 @@ import type { BetaWebFetchTool20260209 } from "@anthropic-ai/sdk/resources/beta/
 import { prisma } from "@/lib/db/prisma";
 import { PUBLIC_MIN_BOOKING_LEAD_MINUTES } from "@/lib/constants/crm";
 import { listAvailableSlots } from "@/lib/services/crm/trial-scheduling.service";
+import { formatKnowledgeHits, searchKnowledge } from "@/lib/services/knowledge/search.service";
 import { isValidPhone, toE164 } from "@/lib/utils/phone";
 import { linkContact, type ContactMatch } from "../inbox.service";
 import { isLidContact } from "../wa-engine-protocol";
@@ -414,33 +415,23 @@ export function buildAgentTools(ctx: AgentToolContext) {
       }),
   });
 
-  const searchFaq = betaTool({
-    name: "search_faq",
-    description: "Search RACER's FAQ / knowledge base written by staff (policies, location, hours, what to bring, promos). Prefer it over guessing.",
+  const searchKnowledgeTool = betaTool({
+    name: "search_knowledge",
+    description:
+      "Search RACER's knowledge base: staff-written FAQ and policies, programs / ages / prices / branches from the system, racerrobotic.id pages, and staff-approved answers from past chats. Use short Indonesian keywords (e.g. 'biaya robotik', 'alamat depok', 'kelas pengganti'). Prefer it over guessing.",
     inputSchema: {
       type: "object",
-      properties: { query: { type: "string", minLength: 2 } },
+      properties: { query: { type: "string", minLength: 2, maxLength: 200 } },
       required: ["query"],
       additionalProperties: false,
     },
     run: (input) =>
-      logged(ctx, "search_faq", input, async () => {
-        const entries = await prisma.waKnowledge.findMany({
-          where: { isActive: true, OR: [{ branchId: null }, ...(ctx.match.branchId ? [{ branchId: ctx.match.branchId }] : [])] },
-          select: { title: true, content: true, branch: { select: { code: true } } },
-          take: 500,
-        });
-        const words = input.query.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 3);
-        const scored = entries
-          .map((e) => {
-            const hay = `${e.title} ${e.title} ${e.content}`.toLowerCase();
-            return { e, score: words.reduce((n, w) => n + (hay.includes(w) ? 1 : 0), 0) };
-          })
-          .filter((x) => x.score > 0 || entries.length <= 5)
-          .sort((a, b) => b.score - a.score)
-          .slice(0, 5);
-        if (scored.length === 0) return { results: [], note: "Nothing in the FAQ for this. Try other words, the website, or past conversations." };
-        return { results: scored.map(({ e }) => ({ title: e.title, branch: e.branch?.code ?? "all", content: e.content })) };
+      logged(ctx, "search_knowledge", input, async () => {
+        const hits = await searchKnowledge(prisma, input.query, { branchId: ctx.match.branchId, limit: 5, track: true });
+        if (hits.length === 0) {
+          return "Nothing in the knowledge base for this. Try other words, the website (web_fetch), or past conversations. If still unknown, say staff will confirm.";
+        }
+        return formatKnowledgeHits(hits);
       }),
   });
 
@@ -673,7 +664,7 @@ export function buildAgentTools(ctx: AgentToolContext) {
     findTrialSlots,
     getChildrenSchedule,
     getOpenInvoices,
-    searchFaq,
+    searchKnowledgeTool,
     searchPastConversations,
     upsertLead,
     addCrmNote,

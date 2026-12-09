@@ -2,12 +2,11 @@ import Link from "next/link";
 import { requirePagePermission } from "@/lib/auth/guards";
 import { withRLS } from "@/lib/db/with-rls";
 import { env } from "@/lib/env";
-import { DEFAULT_AGENT_MODEL } from "@/lib/services/whatsapp/agent/runner";
+import { DEFAULT_AGENT_MODEL } from "@/lib/services/ai/claude";
 import { formatContactId } from "@/lib/services/whatsapp/wa-engine-protocol";
 import { formatDateTime } from "@/lib/utils/dates";
 import { PageHeader } from "@/components/layout/page-header";
 import { WaAgentSettingsForm } from "@/components/settings/wa-agent-settings-form";
-import { WaKnowledgeEditor } from "@/components/settings/wa-knowledge-editor";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -27,13 +26,10 @@ const STATUS_VARIANT: Record<string, "secondary" | "success" | "warning" | "dest
 
 export default async function WhatsAppAgentSettingsPage() {
   const user = await requirePagePermission("settings:manage");
-  const { settings, entries, branches, runs } = await withRLS(user, async (tx) => ({
+  const { settings, kbActive, kbDrafts, runs } = await withRLS(user, async (tx) => ({
     settings: await tx.waAgentSettings.findUnique({ where: { id: 1 } }),
-    entries: await tx.waKnowledge.findMany({
-      orderBy: [{ isActive: "desc" }, { title: "asc" }],
-      select: { id: true, title: true, content: true, branchId: true, isActive: true },
-    }),
-    branches: await tx.branch.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    kbActive: await tx.knowledgeEntry.count({ where: { status: "ACTIVE" } }),
+    kbDrafts: await tx.knowledgeEntry.count({ where: { status: "DRAFT" } }),
     runs: await tx.waAgentRun.findMany({
       orderBy: { createdAt: "desc" },
       take: 40,
@@ -92,14 +88,20 @@ export default async function WhatsAppAgentSettingsPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>FAQ / knowledge</CardTitle>
+            <CardTitle>Knowledge base</CardTitle>
             <CardDescription>
-              What the agents may tell parents. They also read racerrobotic.id, class and invoice data of the person they talk
-              to, and how staff answered similar questions before.
+              What the agents may tell leads and parents, from staff, Racer Academy data, racerrobotic.id and reviewed WhatsApp
+              answers. They also read the class and invoice data of the person they talk to.
             </CardDescription>
           </CardHeader>
-          <CardContent>
-            <WaKnowledgeEditor entries={entries} branches={branches} />
+          <CardContent className="flex flex-wrap items-center gap-3 text-sm">
+            <span>
+              {kbActive.toLocaleString("id-ID")} active entries
+              {kbDrafts ? ` · ${kbDrafts.toLocaleString("id-ID")} waiting for review` : ""}
+            </span>
+            <Link href="/inbox/knowledge" className="font-medium underline">
+              Open the knowledge base
+            </Link>
           </CardContent>
         </Card>
 

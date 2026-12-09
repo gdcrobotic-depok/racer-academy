@@ -42,20 +42,6 @@ export const agentSettingsSchema = z.object({
     .transform((v) => v || null),
 });
 
-export const knowledgeSchema = z.object({
-  id: z.uuid().optional(),
-  branchId: z
-    .string()
-    .optional()
-    .transform((v) => v || null)
-    .pipe(z.uuid().nullable()),
-  title: z.string().trim().min(1, "Title is required").max(200),
-  content: z.string().trim().min(1, "Content is required").max(8000, "At most 8000 characters"),
-  isActive: z.boolean().default(true),
-});
-
-export const knowledgeDeleteSchema = z.object({ id: z.uuid() });
-
 export const inboxQuerySchema = z.object({
   q: z.string().trim().max(100).optional().catch(undefined),
   phone: z

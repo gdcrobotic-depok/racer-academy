@@ -262,10 +262,11 @@ template approval is needed.
 (`/inbox`) holds Chats, WhatsApp AI and Message templates (`/inbox/templates`).
 
 1. **Supervisor (triage)** routes the newest message(s) of a chat to one specialist.
-2. **Specialist** (Claude with tools, `claude-opus-5-5`) reads the contact's own data (profile,
-   classes, attendance, open invoices), the FAQ, racerrobotic.id and how staff answered similar
-   questions before, can create/update the lead, add CRM notes and reserve a trial slot, and drafts
-   the reply. Tools are bound to the chat on the server: the model cannot pick whose data it reads.
+2. **Specialist** (Claude with tools, `claude-opus-5-5`) gets the knowledge-base entries that match
+   the contact's latest message, reads the contact's own data (profile, classes, attendance, open
+   invoices), searches the knowledge base (`search_knowledge`), racerrobotic.id and how staff answered
+   similar questions before, can create/update the lead, add CRM notes and reserve a trial slot, and
+   drafts the reply. Tools are bound to the chat on the server: the model cannot pick whose data it reads.
 3. **Supervisor (review)** returns `auto` / `approval` / `escalate` / `no_reply` with a risk level.
 4. `decideOutcome()` (`policy.ts`, unit-tested) has the last word: a reply goes out without a human
    only when **Autopilot** is on, the verdict is `auto` with risk `low`, it books nothing, nobody
@@ -275,3 +276,31 @@ template approval is needed.
 
 Every run (draft, verdict, reason, tool calls, tokens) is stored in `wa_agent_runs` and listed on the
 settings page. Payment links are never sent by the agent.
+
+### AI knowledge base
+
+**WA Agent → Knowledge base** (`/inbox/knowledge`, super admin; code in `lib/services/knowledge/`,
+table `kb_entries`, migration 17). One place for everything the agent may tell leads and families,
+from four sources:
+
+| Source | How it gets in | Used by the agent |
+|---|---|---|
+| **Manual** | Staff add and edit entries (question/topic + answer, optional branch). | When active |
+| **Racer Academy data** | **Sync now** or nightly: branches (address, contact), programs (ages, modules, kit, trial), active price plans, how to book the free trial. | Yes, kept in step with the data; entries whose source row is gone are archived |
+| **racerrobotic.id** | **Sync now** or nightly: crawls the site's pages (same site, max 30) and stores one entry per section. | Yes |
+| **WhatsApp chats** | **Find questions in chats** (or nightly if switched on): Claude reads the chats since the last run (numbers masked, notifications left out) and lists the questions families ask with the answer *staff* gave, generalised and without personal data. Unanswered questions come in with no answer. | Only after staff review and activate them |
+
+- Entries are `ACTIVE`, `DRAFT` (needs review) or `ARCHIVED`. Editing, activating or archiving a
+  synced entry marks it *edited by staff* and syncs leave it alone; **↺** gives it back to the sync.
+  Synced entries are archived rather than deleted (a sync would bring them back).
+- Search is Postgres full-text search with Indonesian stemming (`to_tsvector('indonesian', …)`, GIN
+  index), every word as an OR-ed prefix, ranked; a substring match is the fallback. Entries of
+  another branch are never returned. Each hit used by the agent counts towards **Used in N replies**.
+- Before the specialist starts, the best matches for the contact's latest message are put in its
+  prompt and in the run log, and the Supervisor review checks the draft against them. Auto-reply
+  rules are unchanged: replies only go out on their own with Autopilot on and a low-risk `auto` verdict.
+- **Try a question** shows which entries a question finds and the reply the agent could write. It
+  sends nothing.
+- Nightly job `/api/cron/knowledge-sync` (19:30 UTC = 02:30 WIB, `deploy/crontab`): data + website
+  when **Nightly sync** is on (default), WhatsApp mining when its switch is on (default off: uses tokens).
+- The old `wa_knowledge` FAQ rows were copied in as manual entries; that table is no longer used.

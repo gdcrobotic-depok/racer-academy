@@ -6,3 +6,4 @@
 */30 * * * * /var/www/racer/deploy/cron.sh sync-payments
 0 18 * * *   /var/www/racer/deploy/cron.sh generate-sessions
 0 23 * * *   /var/www/racer/deploy/cron.sh billing
+30 19 * * *  /var/www/racer/deploy/cron.sh knowledge-sync

@@ -4,6 +4,8 @@ import type { BetaMessage } from "@anthropic-ai/sdk/resources/beta/messages/mess
 import { prisma } from "@/lib/db/prisma";
 import { env } from "@/lib/env";
 import type { Prisma } from "@/lib/generated/prisma/client";
+import { addUsage, agentModel, claude, DEFAULT_AGENT_MODEL, structured, textOf, type Usage } from "@/lib/services/ai/claude";
+import { formatKnowledgeHits, searchKnowledge } from "@/lib/services/knowledge/search.service";
 import { matchContact } from "../inbox.service";
 import { formatContactId } from "../wa-engine-protocol";
 import {
@@ -32,28 +34,13 @@ import { buildAgentTools, WEBSITE_FETCH_TOOL, type AgentToolContext } from "./to
  * what the tools did, so staff can see why a reply was (or was not) sent.
  */
 
-export const DEFAULT_AGENT_MODEL = "claude-opus-5-5";
+export { DEFAULT_AGENT_MODEL };
 const DEBOUNCE_SECONDS = 45; // let the parent finish typing a burst of messages
 const LOOKBACK_HOURS = 1; // older unanswered chats are left to staff (staff phone replies are invisible to us)
 const CHATS_PER_TICK = 3;
 const TRANSCRIPT_MESSAGES = 30;
-
-let client: Anthropic | null = null;
-function claude() {
-  if (!env.ANTHROPIC_API_KEY) throw new Error("ANTHROPIC_API_KEY is not set");
-  client ??= new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
-  return client;
-}
-const model = () => env.WA_AGENT_MODEL ?? DEFAULT_AGENT_MODEL;
-
-interface Usage {
-  input: number;
-  output: number;
-}
-const addUsage = (u: Usage, m: { usage?: { input_tokens?: number | null; output_tokens?: number | null } | null }) => {
-  u.input += m.usage?.input_tokens ?? 0;
-  u.output += m.usage?.output_tokens ?? 0;
-};
+const KNOWLEDGE_PREFETCH = 6; // entries put in front of the specialist before it starts
+const model = agentModel;
 
 const TZ = "Asia/Jakarta";
 const stamp = (d: Date) =>
@@ -89,35 +76,15 @@ async function buildTranscript(contactPhone: string) {
     const text = describeMessage(r.body, { mime: r.mediaMime, filename: r.mediaFilename });
     return `[${stamp(r.createdAt)}] ${who}: ${text || "[media / non-text message]"}`;
   });
-  return { contactName, text: lines.join("\n") };
-}
-
-function textOf(message: { content: Array<{ type: string }> }) {
-  return message.content
-    .filter((b): b is { type: "text"; text: string } => b.type === "text")
-    .map((b) => b.text)
+  // The contact's newest message(s) since our last outbound one: what the knowledge search uses.
+  const lastOut = rows.findLastIndex((r) => r.direction === "OUTBOUND");
+  const latestInbound = rows
+    .slice(lastOut + 1)
+    .filter((r) => r.direction === "INBOUND")
+    .map((r) => r.body)
     .join("\n")
-    .trim();
-}
-
-/** One structured-output call (Supervisor steps). */
-async function structured<T>(opts: {
-  system: string;
-  user: string;
-  schema: Record<string, unknown>;
-  effort: "low" | "medium";
-  usage: Usage;
-}): Promise<T> {
-  const res = await claude().messages.create({
-    model: model(),
-    max_tokens: 4000,
-    system: opts.system,
-    messages: [{ role: "user", content: opts.user }],
-    output_config: { effort: opts.effort, format: { type: "json_schema", schema: opts.schema } },
-  });
-  addUsage(opts.usage, res);
-  if (res.stop_reason === "refusal") throw new Error("Model declined this request");
-  return JSON.parse(textOf(res)) as T;
+    .slice(-1000);
+  return { contactName, text: lines.join("\n"), latestInbound };
 }
 
 function isTransient(error: unknown) {
@@ -147,7 +114,7 @@ export async function runAgentForChat(contactPhone: string, triggerAt: Date, aut
   let review: Review | null = null;
 
   try {
-    const { contactName, text } = await buildTranscript(contactPhone);
+    const { contactName, text, latestInbound } = await buildTranscript(contactPhone);
     const header = `Now: ${stamp(new Date())} (Asia/Jakarta)\nWhatsApp contact: ${contactName ?? "(no name)"} · ${formatContactId(contactPhone)}`;
     const chat = `<chat>\n${text}\n</chat>`;
 
@@ -156,7 +123,24 @@ export async function runAgentForChat(contactPhone: string, triggerAt: Date, aut
     if (!AGENT_ROLES.includes(triage.role)) triage.role = "cs";
 
     if (triage.needs_reply) {
-      // 2. Specialist: research with tools, draft the reply.
+      // 2. Knowledge base: entries matching the contact's question go in front of the
+      //    specialist (and into the log, so the review checks the draft against them).
+      const hits = latestInbound.trim()
+        ? await searchKnowledge(prisma, `${triage.intent} ${latestInbound}`, { branchId: ctx.match.branchId, limit: KNOWLEDGE_PREFETCH, track: true })
+        : [];
+      if (hits.length) {
+        ctx.log.push({
+          tool: "knowledge_base",
+          input: { query: latestInbound.slice(0, 200) },
+          result: formatKnowledgeHits(hits).slice(0, 4000),
+          at: new Date().toISOString(),
+        });
+      }
+      const knowledge = hits.length
+        ? `\n\n<knowledge_base>\nEntries from RACER's knowledge base that may answer this (verified by staff or taken from RACER's own data/website):\n${formatKnowledgeHits(hits)}\n</knowledge_base>`
+        : "\n\n(No knowledge-base entry matched the latest message; use search_knowledge with other words if you need facts.)";
+
+      // 3. Specialist: research with tools, draft the reply.
       const runner = claude().beta.messages.toolRunner({
         model: model(),
         max_tokens: 16000,
@@ -167,7 +151,7 @@ export async function runAgentForChat(contactPhone: string, triggerAt: Date, aut
         messages: [
           {
             role: "user",
-            content: `${header}\nSupervisor routing: ${triage.role} · intent: ${triage.intent}\n\n${chat}\n\nReply to the contact's latest message(s).`,
+            content: `${header}\nSupervisor routing: ${triage.role} · intent: ${triage.intent}\n\n${chat}${knowledge}\n\nReply to the contact's latest message(s).`,
           },
         ],
       });
@@ -182,9 +166,12 @@ export async function runAgentForChat(contactPhone: string, triggerAt: Date, aut
         ctx.log.push({ tool: "runner", input: {}, result: `Stopped early (${final.stop_reason}).`, at: new Date().toISOString() });
       }
 
-      // 3. Supervisor: review.
+      // 4. Supervisor: review.
       if (draft && draft !== "NO_REPLY") {
-        const toolSummary = ctx.log.map((l) => `- ${l.tool}(${JSON.stringify(l.input)}) → ${l.result.slice(0, 600)}`).join("\n") || "(no tools used)";
+        const toolSummary =
+          ctx.log
+            .map((l) => `- ${l.tool}(${JSON.stringify(l.input)}) → ${l.result.slice(0, /knowledge/.test(l.tool) ? 3000 : 600)}`)
+            .join("\n") || "(no tools used)";
         review = await structured<Review>({
           system: reviewSystemPrompt(extra),
           user: [
