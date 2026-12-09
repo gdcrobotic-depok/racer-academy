@@ -95,9 +95,21 @@ export async function syncInboundWhatsApp(opts: { limit?: number } = {}) {
       externalId: `wae-in-${m.externalId}`,
       status: m.status,
       createdAt: m.createdAt,
+      mediaMime: m.media?.mime ?? null,
+      mediaFilename: m.media?.filename ?? null,
+      mediaSize: m.media?.size ?? null,
     })),
     skipDuplicates: true,
   });
+
+  // Messages imported before attachments were tracked get their media info now.
+  const backfill = messages.filter((m) => m.media && known.has(`wae-in-${m.externalId}`));
+  for (const m of backfill) {
+    await prisma.whatsAppMessage.updateMany({
+      where: { externalId: `wae-in-${m.externalId}`, mediaMime: null },
+      data: { mediaMime: m.media!.mime, mediaFilename: m.media!.filename, mediaSize: m.media!.size },
+    });
+  }
 
   return { fetched: messages.length, stored: result.count };
 }
@@ -219,6 +231,8 @@ export interface ConversationRow {
   leadId: string | null;
   leadName: string | null;
   lastBody: string;
+  lastMediaMime: string | null;
+  lastMediaFilename: string | null;
   lastDirection: "INBOUND" | "OUTBOUND";
   lastStatus: string | null;
   lastAt: Date;
@@ -235,7 +249,7 @@ export async function listConversations(tx: Db, opts: { q?: string; limit?: numb
   return tx.$queryRaw<ConversationRow[]>`
     with latest as (
       select distinct on (m.contact_phone)
-             m.contact_phone, m.body, m.direction::text as direction, m.status, m.created_at, m.branch_id
+             m.contact_phone, m.body, m.media_mime, m.media_filename, m.direction::text as direction, m.status, m.created_at, m.branch_id
         from whatsapp_messages m
        order by m.contact_phone, m.created_at desc
     ),
@@ -258,7 +272,7 @@ export async function listConversations(tx: Db, opts: { q?: string; limit?: numb
            w.guardian_id as "guardianId", g.full_name as "guardianName",
            w.student_id as "studentId", s.full_name as "studentName",
            w.lead_id as "leadId", ld.parent_name as "leadName",
-           l.body as "lastBody", l.direction as "lastDirection", l.status as "lastStatus", l.created_at as "lastAt",
+           l.body as "lastBody", l.media_mime as "lastMediaMime", l.media_filename as "lastMediaFilename", l.direction as "lastDirection", l.status as "lastStatus", l.created_at as "lastAt",
            coalesce(u.n, 0) as unread,
            (select r.status::text from wa_agent_runs r
              where r.contact_phone = l.contact_phone and r.status in ('PENDING_APPROVAL', 'ESCALATED')
@@ -293,6 +307,9 @@ export async function getThread(tx: Db, phone: string, limit = 200) {
       readAt: true,
       createdAt: true,
       waChatId: true,
+      mediaMime: true,
+      mediaFilename: true,
+      mediaSize: true,
       sentBy: { select: { fullName: true } },
     },
   });

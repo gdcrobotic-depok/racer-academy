@@ -18,6 +18,7 @@ import {
   type Triage,
 } from "./policy";
 import { reviewSystemPrompt, specialistSystemPrompt, TRIAGE_SYSTEM } from "./prompts";
+import { describeMessage } from "../media";
 import { sendAgentRun } from "./send";
 import { buildAgentTools, WEBSITE_FETCH_TOOL, type AgentToolContext } from "./tools";
 
@@ -63,7 +64,16 @@ async function buildTranscript(contactPhone: string) {
     where: { contactPhone },
     orderBy: { createdAt: "desc" },
     take: TRANSCRIPT_MESSAGES,
-    select: { direction: true, source: true, body: true, createdAt: true, contactName: true, sentBy: { select: { fullName: true } } },
+    select: {
+      direction: true,
+      source: true,
+      body: true,
+      mediaMime: true,
+      mediaFilename: true,
+      createdAt: true,
+      contactName: true,
+      sentBy: { select: { fullName: true } },
+    },
   });
   rows.reverse();
   const contactName = rows.findLast((r) => r.contactName)?.contactName ?? null;
@@ -76,7 +86,8 @@ async function buildTranscript(contactPhone: string) {
           : r.source === "AGENT"
             ? "RACER (AI assistant)"
             : `RACER (staff${r.sentBy?.fullName ? ` ${r.sentBy.fullName}` : ""})`;
-    return `[${stamp(r.createdAt)}] ${who}: ${r.body || "[media / non-text message]"}`;
+    const text = describeMessage(r.body, { mime: r.mediaMime, filename: r.mediaFilename });
+    return `[${stamp(r.createdAt)}] ${who}: ${text || "[media / non-text message]"}`;
   });
   return { contactName, text: lines.join("\n") };
 }

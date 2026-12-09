@@ -46,3 +46,17 @@ export async function listWaEngineMessages(opts: { direction?: "incoming" | "out
   if (outcome.isError) throw new McpProtocolError(`list_whatsapp_messages failed: ${outcome.text.slice(0, 300)}`, true);
   return parseWaEngineMessages(outcome.data);
 }
+
+/** A message's attachment as WA Engine stores it. Photos and stickers come as image blocks, the rest as base64. */
+export async function fetchWaEngineAttachment(waEngineMessageId: number): Promise<{ bytes: Buffer; mime: string; filename: string | null }> {
+  const outcome = await callWaEngineTool("get_whatsapp_message_attachment", { message_id: waEngineMessageId }, { timeoutMs: 60_000 });
+  if (outcome.isError) throw new McpProtocolError(`Attachment not available: ${outcome.text.slice(0, 200)}`, false);
+
+  const meta = (outcome.data && typeof outcome.data === "object" ? outcome.data : {}) as Record<string, unknown>;
+  const filename = typeof meta.filename === "string" ? meta.filename : null;
+  const image = outcome.images[0];
+  const base64 = image?.data ?? (typeof meta.data_base64 === "string" ? meta.data_base64 : null);
+  if (!base64) throw new McpProtocolError("WA Engine returned no file for this message", false);
+  const mime = typeof meta.mime === "string" ? meta.mime : (image?.mimeType ?? "application/octet-stream");
+  return { bytes: Buffer.from(base64, "base64"), mime, filename };
+}

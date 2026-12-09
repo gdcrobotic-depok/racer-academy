@@ -25,7 +25,7 @@ function config() {
   return { url: env.WA_ENGINE_MCP_URL, token: env.WA_ENGINE_TOKEN };
 }
 
-async function post(body: JsonRpcRequest, sessionId: string | null): Promise<Response> {
+async function post(body: JsonRpcRequest, sessionId: string | null, timeoutMs = TIMEOUT_MS): Promise<Response> {
   const { url, token } = config();
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -36,15 +36,15 @@ async function post(body: JsonRpcRequest, sessionId: string | null): Promise<Res
   if (sessionId) headers["Mcp-Session-Id"] = sessionId;
 
   try {
-    return await fetch(url, { method: "POST", headers, body: JSON.stringify(body), signal: AbortSignal.timeout(TIMEOUT_MS) });
+    return await fetch(url, { method: "POST", headers, body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs) });
   } catch (error) {
     throw new McpProtocolError(`WA Engine unreachable: ${(error as Error).message}`, true);
   }
 }
 
-async function request(method: string, params: Record<string, unknown>, sessionId: string | null) {
+async function request(method: string, params: Record<string, unknown>, sessionId: string | null, timeoutMs?: number) {
   const id = nextId++;
-  const res = await post({ jsonrpc: "2.0", id, method, params }, sessionId);
+  const res = await post({ jsonrpc: "2.0", id, method, params }, sessionId, timeoutMs);
 
   if (!res.ok) {
     const detail = (await res.text().catch(() => "")).slice(0, 200);
@@ -86,11 +86,15 @@ function session(): Promise<string | null> {
 }
 
 /** Calls one WA Engine tool. Retries once with a fresh session if the old one expired. */
-export async function callWaEngineTool(name: string, args: Record<string, unknown>): Promise<ToolCallOutcome> {
+export async function callWaEngineTool(
+  name: string,
+  args: Record<string, unknown>,
+  opts: { timeoutMs?: number } = {},
+): Promise<ToolCallOutcome> {
   for (let attempt = 0; ; attempt++) {
     const sessionId = await session();
     try {
-      const { result } = await request("tools/call", { name, arguments: args }, sessionId);
+      const { result } = await request("tools/call", { name, arguments: args }, sessionId, opts.timeoutMs);
       return parseToolResult(result);
     } catch (error) {
       const status = (error as { status?: number }).status;

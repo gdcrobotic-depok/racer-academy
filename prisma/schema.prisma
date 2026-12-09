@@ -2194,6 +2194,10 @@ model WhatsAppMessage {
   agentRunId         String?           @map("agent_run_id") @db.Uuid
   /// Original "lid:…" id when the chat was merged into a phone number (WaContactLink).
   waChatId           String?           @map("wa_chat_id") @db.VarChar(20)
+  /// Attachment kept by WA Engine (photo, sticker, video, voice note, file); fetched on demand.
+  mediaMime          String?           @map("media_mime") @db.VarChar(100)
+  mediaFilename      String?           @map("media_filename") @db.VarChar(255)
+  mediaSize          Int?              @map("media_size")
   readAt            DateTime?         @map("read_at") @db.Timestamptz(6)
   createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
 

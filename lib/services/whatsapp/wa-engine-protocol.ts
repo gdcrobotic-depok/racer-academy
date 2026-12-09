@@ -3,6 +3,7 @@
  * "Streamable HTTP"). No I/O and no server-only imports, so they are unit-tested.
  */
 import { parsePhoneNumberFromString } from "libphonenumber-js";
+import { parseMediaInfo, type MediaInfo } from "./media";
 
 export const MCP_PROTOCOL_VERSION = "2025-03-26";
 
@@ -74,12 +75,14 @@ export interface ToolCallOutcome {
   text: string;
   /** Best-effort structured value: structuredContent, else the text parsed as JSON. */
   data: unknown;
+  /** Image blocks (base64), e.g. a photo or sticker returned by get_whatsapp_message_attachment. */
+  images: { data: string; mimeType: string }[];
 }
 
 /** Normalises an MCP `tools/call` result. */
 export function parseToolResult(result: unknown): ToolCallOutcome {
   const r = (result ?? {}) as {
-    content?: { type?: string; text?: string }[];
+    content?: { type?: string; text?: string; data?: string; mimeType?: string }[];
     structuredContent?: unknown;
     isError?: boolean;
   };
@@ -98,7 +101,11 @@ export function parseToolResult(result: unknown): ToolCallOutcome {
   }
   data = unwrapResult(data);
 
-  return { isError: Boolean(r.isError), text, data };
+  const images = (r.content ?? [])
+    .filter((c) => c?.type === "image" && typeof c.data === "string")
+    .map((c) => ({ data: c.data as string, mimeType: typeof c.mimeType === "string" ? c.mimeType : "application/octet-stream" }));
+
+  return { isError: Boolean(r.isError), text, data, images };
 }
 
 /** WA Engine wraps payloads as {"result": "<json string>"}; peel that off. */
@@ -170,6 +177,8 @@ export interface WaEngineMessage {
   status: string | null;
   errorMessage: string | null;
   createdAt: Date;
+  /** Photo, sticker, video, voice note or file attached to the message. */
+  media: MediaInfo | null;
 }
 
 /** Outgoing statuses after which WA Engine will not change its mind. */
@@ -211,6 +220,7 @@ export function parseWaEngineMessages(data: unknown): WaEngineMessage[] {
       status: typeof row.status === "string" ? row.status.toLowerCase() : null,
       errorMessage: typeof row.error_message === "string" && row.error_message ? row.error_message : null,
       createdAt: Number.isNaN(created.getTime()) ? new Date() : created,
+      media: parseMediaInfo(row),
     });
   }
   return out;

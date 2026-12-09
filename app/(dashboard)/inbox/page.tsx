@@ -10,10 +10,12 @@ import { AgentDraftCard } from "@/components/inbox/agent-draft-card";
 import { cn } from "@/lib/utils/cn";
 import { formatDateTime, formatShortDate, formatTime } from "@/lib/utils/dates";
 import { resolveChatIds, suggestLinks } from "@/lib/services/whatsapp/contact-link.service";
+import { describeMessage, isMediaPlaceholder, mediaKind } from "@/lib/services/whatsapp/media";
 import { formatContactId, isLidContact } from "@/lib/services/whatsapp/wa-engine-protocol";
 import { inboxQuerySchema } from "@/lib/validations/inbox";
 import { ChatLinkBar, ChatUnlinkButton } from "@/components/inbox/chat-link";
 import { InboxLive } from "@/components/inbox/inbox-live";
+import { MessageMedia } from "@/components/inbox/message-media";
 import { InboxReplyForm } from "@/components/inbox/inbox-reply-form";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -143,7 +145,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
                             <span className="font-medium text-destructive">✕ Gagal · </span>
                           ) : null}
                           {c.lastDirection === "OUTBOUND" ? "Anda: " : ""}
-                          {c.lastBody || "[media]"}
+                          {describeMessage(c.lastBody, { mime: c.lastMediaMime, filename: c.lastMediaFilename }) || "[media]"}
                         </span>
                         <span className="flex shrink-0 items-center gap-1">
                           {c.agentState === "ESCALATED" ? (
@@ -211,15 +213,24 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
               ) : (
                 [...thread].reverse().map((m) => {
                   const out = m.direction === "OUTBOUND";
+                  const sticker = m.mediaMime ? mediaKind(m.mediaMime, m.mediaFilename) === "sticker" : false;
+                  const caption = m.mediaMime && isMediaPlaceholder(m.body, m.mediaFilename) ? "" : m.body;
                   return (
                     <li key={m.id} className={cn("flex", out ? "justify-end" : "justify-start")}>
                       <div
                         className={cn(
-                          "max-w-[85%] rounded-lg px-3 py-2 text-sm shadow-xs sm:max-w-[70%]",
-                          out ? "bg-primary text-primary-foreground" : "bg-background",
+                          "max-w-[85%] rounded-lg px-3 py-2 text-sm sm:max-w-[70%]",
+                          sticker ? "px-0 py-0" : out ? "bg-primary text-primary-foreground shadow-xs" : "bg-background shadow-xs",
                         )}
                       >
-                        <p className="break-words whitespace-pre-wrap">{m.body || <em className="opacity-70">[media / non-text message]</em>}</p>
+                        {m.mediaMime ? (
+                          <MessageMedia messageId={m.id} mime={m.mediaMime} filename={m.mediaFilename} size={m.mediaSize} outbound={out} />
+                        ) : null}
+                        {caption ? (
+                          <p className="break-words whitespace-pre-wrap">{caption}</p>
+                        ) : m.mediaMime ? null : (
+                          <em className="opacity-70">[media / non-text message]</em>
+                        )}
                         <p className={cn("mt-1 flex items-center gap-1 text-[11px]", out ? "text-primary-foreground/75" : "text-muted-foreground")}>
                           {out ? (
                             m.source === "NOTIFICATION" ? (
