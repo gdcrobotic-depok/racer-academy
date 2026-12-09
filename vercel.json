@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "crons": [
+    { "path": "/api/cron/dispatch-notifications", "schedule": "*/5 * * * *" },
+    { "path": "/api/cron/sync-whatsapp", "schedule": "*/2 * * * *" },
+    { "path": "/api/cron/whatsapp-agent", "schedule": "1-59/2 * * * *" },
+    { "path": "/api/cron/generate-sessions", "schedule": "0 18 * * *" },
+    { "path": "/api/cron/billing", "schedule": "0 23 * * *" },
+    { "path": "/api/cron/sync-payments", "schedule": "*/30 * * * *" },
+    { "path": "/api/cron/ledger", "schedule": "*/15 * * * *" }
+  ]
+}

@@ -1,0 +1,32 @@
+node_modules/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# Prisma generated client
+lib/generated/
+
+# env
+.env
+.env.local
+.env.*.local
+
+# Playwright / E2E
+tests/e2e/.state/
+playwright-report/
+test-results/
+supabase/.temp/
+
+.DS_Store
+*.log
+
+# Archives, keys and local folders that never belong in the repo
+*.zip
+*.tar
+*.pem
+*.key
+logs/
+prisma/migrations/
+.claude/settings.local.json

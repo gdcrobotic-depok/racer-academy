@@ -1,0 +1,2307 @@
+// =============================================================================
+// RACER Robotic & Coding Academy — Prisma schema
+// Postgres (Supabase). Table/column names are snake_case for RLS-friendly SQL.
+// Money: Decimal(18,2) in IDR. Timestamps: timestamptz. Calendar dates: date.
+// Constraints Prisma cannot express (CHECK, EXCLUDE, partial unique, triggers)
+// live in prisma/sql/01_integrity.sql; RLS policies in prisma/sql/02_rls.sql.
+// =============================================================================
+
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  // URL is supplied by prisma.config.ts (Prisma 7)
+}
+
+// -----------------------------------------------------------------------------
+// ENUMS
+// -----------------------------------------------------------------------------
+
+enum Role {
+  SUPER_ADMIN
+  FINANCE
+  BRANCH_MANAGER
+  TEACHER
+  PARENT
+  STUDENT
+}
+
+enum LeadStatus {
+  NEW
+  TRIAL_BOOKED
+  ATTENDED
+  CONVERTED
+  DROPPED
+}
+
+enum LeadSource {
+  WEBSITE
+  WALK_IN
+  REFERRAL
+  INSTAGRAM
+  FACEBOOK
+  TIKTOK
+  WHATSAPP
+  SCHOOL_EVENT
+  OTHER
+}
+
+enum LeadActivityType {
+  NOTE
+  CALL
+  WHATSAPP
+  EMAIL
+  STATUS_CHANGE
+  TRIAL_BOOKED
+  TRIAL_RESCHEDULED
+  TRIAL_CANCELLED
+  CONVERTED
+}
+
+enum TrialBookingStatus {
+  BOOKED
+  CONFIRMED
+  ATTENDED
+  NO_SHOW
+  CANCELLED
+  RESCHEDULED
+}
+
+enum CourseTrack {
+  BLOCK_CODING // Scratch, ScratchJr, LEGO Spike word blocks
+  TEXT_CODING // Python, JavaScript
+  ELECTRONICS // Arduino, micro:bit
+  ROBOTICS // LEGO Spike, ROS, competition robotics
+}
+
+enum SkillCategory {
+  BLOCK_CODING
+  TEXT_CODING
+  ROBOTIC_ASSEMBLY
+  ELECTRONICS
+  PROBLEM_SOLVING
+}
+
+enum BadgeTier {
+  BRONZE
+  SILVER
+  GOLD
+  PLATINUM
+}
+
+enum StudentStatus {
+  ACTIVE
+  INACTIVE
+  GRADUATED
+}
+
+enum ClassBatchStatus {
+  PLANNED
+  OPEN
+  ONGOING
+  COMPLETED
+  CANCELLED
+}
+
+enum SessionStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  PAUSED
+  COMPLETED
+  WITHDRAWN
+}
+
+enum AttendanceStatus {
+  PRESENT
+  LATE
+  ABSENT
+  EXCUSED
+}
+
+enum AttendanceMethod {
+  QR_CODE
+  TEACHER_PIN
+  MANUAL
+}
+
+enum KitStatus {
+  AVAILABLE
+  ASSIGNED
+  MAINTENANCE
+  RETIRED
+  LOST
+}
+
+enum KitCondition {
+  NEW
+  GOOD
+  FAIR
+  DAMAGED
+}
+
+enum ProgressStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  SUBMITTED
+  NEEDS_REVISION
+  COMPLETED
+}
+
+enum BillingCycle {
+  MONTHLY
+  TERM
+  PACKAGE
+  ONE_TIME
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  PAUSED
+  CANCELLED
+  ENDED
+}
+
+enum InvoiceStatus {
+  DRAFT
+  PENDING
+  PARTIALLY_PAID
+  PAID
+  OVERDUE
+  VOID
+}
+
+enum InvoiceItemType {
+  TUITION
+  REGISTRATION
+  KIT_SALE
+  KIT_RENTAL
+  EVENT_FEE
+  DISCOUNT
+  OTHER
+}
+
+enum PaymentMethod {
+  QRIS
+  VIRTUAL_ACCOUNT
+  CREDIT_CARD
+  E_WALLET
+  BANK_TRANSFER
+  CASH
+}
+
+enum PaymentProvider {
+  MIDTRANS
+  XENDIT
+  MANUAL
+  MOCK // local development only (env.ts forbids it in production)
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  EXPIRED
+  CANCELLED
+  REFUNDED
+}
+
+enum AccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  REVENUE
+  EXPENSE
+}
+
+enum AccountSubtype {
+  CURRENT_ASSET
+  FIXED_ASSET
+  CONTRA_ASSET
+  CURRENT_LIABILITY
+  LONG_TERM_LIABILITY
+  EQUITY
+  OPERATING_REVENUE
+  CONTRA_REVENUE
+  OTHER_INCOME
+  COST_OF_SERVICE
+  OPERATING_EXPENSE
+  OTHER_EXPENSE
+}
+
+enum NormalBalance {
+  DEBIT
+  CREDIT
+}
+
+enum CashFlowCategory {
+  CASH_EQUIVALENT // the cash accounts themselves
+  OPERATING
+  INVESTING
+  FINANCING
+}
+
+enum JournalSource {
+  MANUAL
+  INVOICE
+  PAYMENT
+  REFUND
+  EXPENSE
+  REVENUE_RECOGNITION
+  DEPRECIATION
+  GATEWAY_PAYOUT
+  OPENING_BALANCE
+  ADJUSTMENT
+  REVERSAL
+  BILL // A/P: vendor bill approved
+  BILL_PAYMENT // A/P: payment to a vendor
+  CREDIT_NOTE // A/R: invoice reduced
+  WRITE_OFF // A/R: bad debt
+  CUSTOMER_CREDIT // A/R: overpayment applied to an invoice or refunded
+  CASH_TRANSFER // cash management: between cash/bank accounts
+  BANK_ADJUSTMENT // bank reconciliation: fees, interest, corrections
+  SCHOOL_INVOICE // B2B: extracurricular programme invoice to a school
+  SCHOOL_PAYMENT // B2B: payment received from a school
+}
+
+// ── Schools (B2B extracurricular programmes) ──────────────────────────────────
+
+enum SchoolLevel {
+  PAUD_TK
+  SD
+  SMP
+  SMA_SMK
+  OTHER
+}
+
+enum SchoolDealStage {
+  NEW
+  CONTACTED
+  DEMO_SCHEDULED
+  DEMO_DONE
+  PROPOSAL
+  NEGOTIATION
+  WON
+  LOST
+}
+
+enum SchoolActivityType {
+  NOTE
+  CALL
+  MEETING
+  WHATSAPP
+  EMAIL
+  STAGE_CHANGE
+  DEMO
+  CONTRACT
+}
+
+enum SchoolDemoStatus {
+  SCHEDULED
+  DONE
+  CANCELLED
+  NO_SHOW
+}
+
+enum SchoolDemoOutcome {
+  INTERESTED
+  NEEDS_FOLLOW_UP
+  NOT_INTERESTED
+}
+
+enum SchoolContractStatus {
+  DRAFT
+  SENT
+  ACTIVE
+  COMPLETED
+  TERMINATED
+  CANCELLED
+}
+
+enum SchoolPricingModel {
+  PER_STUDENT_MONTHLY
+  FLAT_PER_TERM
+}
+
+enum SchoolInvoiceStatus {
+  OPEN
+  PARTIALLY_PAID
+  PAID
+  VOID
+}
+
+enum JournalStatus {
+  DRAFT
+  POSTED
+  REVERSED
+}
+
+enum FiscalPeriodStatus {
+  OPEN
+  CLOSED // soft close: only FINANCE/SUPER_ADMIN adjustments
+  LOCKED // no postings at all
+}
+
+enum ExpenseStatus {
+  DRAFT
+  APPROVED
+  PAID
+  VOID
+}
+
+enum BillStatus {
+  DRAFT
+  OPEN // approved, posted to A/P
+  PARTIALLY_PAID
+  PAID
+  VOID
+}
+
+/// Posted finance documents (payments, adjustments, transfers): void = reversed in the GL.
+enum FinanceDocStatus {
+  POSTED
+  VOID
+}
+
+enum ArAdjustmentKind {
+  CREDIT_NOTE // reduces an invoice (Dr discounts / Cr A/R)
+  WRITE_OFF // bad debt (Dr bad-debt expense / Cr A/R)
+  CREDIT_APPLICATION // overpayment used on an invoice (Dr customer credit / Cr A/R)
+  CREDIT_REFUND // overpayment paid back (Dr customer credit / Cr cash or bank)
+}
+
+enum CashAccountKind {
+  CASH
+  PETTY_CASH
+  BANK
+  GATEWAY
+}
+
+enum BankStatementStatus {
+  OPEN
+  RECONCILED
+}
+
+enum NotificationChannel {
+  WHATSAPP
+  EMAIL
+  SMS
+}
+
+enum NotificationStatus {
+  QUEUED
+  SENDING
+  SENT
+  DELIVERED
+  FAILED
+  CANCELLED
+}
+
+enum NotificationEvent {
+  TRIAL_BOOKED
+  TRIAL_REMINDER_24H
+  TRIAL_REMINDER_2H
+  TRIAL_FOLLOW_UP
+  ENROLLMENT_WELCOME
+  CLASS_REMINDER
+  STUDENT_ABSENT
+  BADGE_AWARDED
+  INVOICE_ISSUED
+  INVOICE_DUE_SOON
+  INVOICE_OVERDUE
+  PAYMENT_RECEIVED
+}
+
+enum WhatsAppDirection {
+  INBOUND
+  OUTBOUND
+}
+
+/// Where an outbound WhatsApp message came from.
+enum WhatsAppSource {
+  NOTIFICATION // outbox (reminders, invoices…)
+  STAFF // typed in the Inbox
+  PROVIDER // inbound, synced from WA Engine
+  AGENT // written by the AI agent (auto-sent or approved by staff)
+}
+
+enum WaAgentRunStatus {
+  PENDING_APPROVAL // draft waits for staff
+  AUTO_SENT // Supervisor allowed it and Autopilot is on
+  APPROVED_SENT // staff approved (maybe edited) and it was sent
+  REJECTED // staff discarded the draft
+  ESCALATED // handed to staff, no draft sent
+  NO_REPLY // nothing needs an answer ("ok", stickers…)
+  SUPERSEDED // a newer message arrived before the draft was handled
+  FAILED // the run itself errored
+}
+
+// -----------------------------------------------------------------------------
+// ORGANISATION & IDENTITY
+// -----------------------------------------------------------------------------
+
+model Branch {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code      String   @unique @db.VarChar(10) // e.g. "BDG", "JKT-S"
+  name      String
+  address   String?
+  city      String?
+  phone     String?  @db.VarChar(20)
+  email     String?
+  timezone  String   @default("Asia/Jakarta")
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  userRoles           UserRole[]
+  teacherAvailability TeacherAvailability[]
+  guardians           Guardian[]
+  students            Student[]
+  rooms               Room[]
+  kits                Kit[]
+  batches             ClassBatch[]
+  sessions            ClassSession[]
+  leads               Lead[]
+  trialSlots          TrialSlot[]
+  billingPlans        BillingPlan[]
+  subscriptions       Subscription[]
+  invoices            Invoice[]
+  documentSequences   DocumentSequence[]
+  payments            Payment[]
+  journalEntries      JournalEntry[]
+  journalLines        JournalLine[]
+  expenses            Expense[]
+  bills               Bill[]
+  billPayments        BillPayment[]
+  arAdjustments       ArAdjustment[]
+  cashAccounts        CashAccount[]
+  cashTransfers       CashTransfer[]
+  bankStatements      BankStatement[]
+  schools             School[]
+  schoolDemos         SchoolDemo[]
+  schoolContracts     SchoolContract[]
+  schoolInvoices      SchoolInvoice[]
+  schoolPayments      SchoolPayment[]
+  notificationJobs    NotificationJob[]
+  whatsappMessages    WhatsAppMessage[]
+  waAgentRuns         WaAgentRun[]
+  waKnowledge         WaKnowledge[]
+  auditLogs           AuditLog[]
+
+  @@map("branches")
+}
+
+/// 1:1 with auth.users (FK + sign-up trigger in 01_integrity.sql).
+model Profile {
+  id          String    @id @db.Uuid
+  email       String?   @unique // NULL for phone-OTP-only accounts
+  fullName    String    @map("full_name")
+  phone       String?   @db.VarChar(20) // E.164, e.g. +6281234567890
+  avatarUrl   String?   @map("avatar_url")
+  isActive    Boolean   @default(true) @map("is_active")
+  lastLoginAt DateTime? @map("last_login_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  roles          UserRole[]
+  teacherProfile TeacherProfile?
+  guardian       Guardian?
+  student        Student?
+
+  assignedLeads       Lead[]              @relation("LeadAssignee")
+  leadActivities      LeadActivity[]
+  attendanceRecorded  Attendance[]
+  kitAssignmentsMade  KitAssignment[]
+  maintenanceReported KitMaintenanceLog[]
+  submissionsReviewed ProjectSubmission[]
+  badgesAwarded       StudentBadge[]
+  milestonesVerified  StudentMilestone[]
+  invoicesCreated     Invoice[]
+  paymentsReceived    Payment[]
+  journalsCreated     JournalEntry[]      @relation("JournalCreatedBy")
+  journalsPosted      JournalEntry[]      @relation("JournalPostedBy")
+  expensesCreated     Expense[]           @relation("ExpenseCreatedBy")
+  expensesApproved    Expense[]           @relation("ExpenseApprovedBy")
+  billsCreated        Bill[]              @relation("BillCreatedBy")
+  billsApproved       Bill[]              @relation("BillApprovedBy")
+  billPaymentsCreated BillPayment[]
+  arAdjustments       ArAdjustment[]
+  cashTransfers       CashTransfer[]
+  bankStatements      BankStatement[]
+  bankLinesMatched    BankStatementLine[]
+  schoolsOwned        School[]            @relation("SchoolOwner")
+  schoolDealsOwned    SchoolDeal[]        @relation("SchoolDealOwner")
+  schoolActivities    SchoolActivity[]
+  schoolContracts     SchoolContract[]
+  schoolInvoices      SchoolInvoice[]
+  schoolPayments      SchoolPayment[]
+  periodsClosed       FiscalPeriod[]
+  whatsappSent        WhatsAppMessage[]
+  waAgentDecisions    WaAgentRun[]
+  auditLogs           AuditLog[]
+
+  @@map("profiles")
+}
+
+/// branchId NULL = role applies to all branches (SUPER_ADMIN, global FINANCE).
+/// Uniqueness with NULLS NOT DISTINCT is enforced in 01_integrity.sql.
+model UserRole {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  role      Role
+  branchId  String?  @map("branch_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user   Profile @relation(fields: [userId], references: [id], onDelete: Cascade)
+  branch Branch? @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([branchId, role])
+  @@map("user_roles")
+}
+
+model TeacherProfile {
+  id                 String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId             String        @unique @map("user_id") @db.Uuid
+  employeeCode       String        @unique @map("employee_code") @db.VarChar(20)
+  pinHash            String?       @map("pin_hash") // argon2id
+  pinFailedAttempts  Int           @default(0) @map("pin_failed_attempts")
+  pinLockedUntil     DateTime?     @map("pin_locked_until") @db.Timestamptz(6)
+  maxStudentsPerSlot Int           @default(8) @map("max_students_per_slot")
+  specialties        CourseTrack[]
+  hourlyRate         Decimal?      @map("hourly_rate") @db.Decimal(18, 2)
+  isActive           Boolean       @default(true) @map("is_active")
+  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user         Profile               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  availability TeacherAvailability[]
+  batches      ClassBatch[]
+  sessions     ClassSession[]
+  trialSlots   TrialSlot[]
+  schoolDemos  SchoolDemo[]
+
+  @@map("teacher_profiles")
+}
+
+/// Weekly availability used to generate trial slots. Minutes from midnight, branch-local time.
+model TeacherAvailability {
+  id          String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  teacherId   String @map("teacher_id") @db.Uuid
+  branchId    String @map("branch_id") @db.Uuid
+  dayOfWeek   Int    @map("day_of_week") @db.SmallInt // 0=Sunday … 6=Saturday
+  startMinute Int    @map("start_minute") @db.SmallInt
+  endMinute   Int    @map("end_minute") @db.SmallInt
+
+  teacher TeacherProfile @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  branch  Branch         @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@index([branchId, dayOfWeek])
+  @@map("teacher_availability")
+}
+
+// -----------------------------------------------------------------------------
+// PEOPLE: GUARDIANS & STUDENTS
+// -----------------------------------------------------------------------------
+
+model Guardian {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId        String?  @unique @map("user_id") @db.Uuid // portal login (optional)
+  branchId      String   @map("branch_id") @db.Uuid
+  fullName      String   @map("full_name")
+  phone         String   @db.VarChar(20)
+  email         String?
+  whatsappOptIn Boolean  @default(true) @map("whatsapp_opt_in")
+  emailOptIn    Boolean  @default(true) @map("email_opt_in")
+  address       String?
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user          Profile?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  branch        Branch            @relation(fields: [branchId], references: [id])
+  students      StudentGuardian[]
+  invoices      Invoice[]
+  subscriptions Subscription[]
+  arAdjustments ArAdjustment[]
+  whatsappMessages WhatsAppMessage[]
+
+  @@index([branchId, phone])
+  @@map("guardians")
+}
+
+model Student {
+  id           String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  studentCode  String        @unique @map("student_code") @db.VarChar(20) // RCR-BDG-0001
+  branchId     String        @map("branch_id") @db.Uuid
+  userId       String?       @unique @map("user_id") @db.Uuid // student login (optional, older kids)
+  fullName     String        @map("full_name")
+  nickname     String?
+  dateOfBirth  DateTime?     @map("date_of_birth") @db.Date
+  schoolName   String?       @map("school_name")
+  gradeLevel   String?       @map("grade_level")
+  status       StudentStatus @default(ACTIVE)
+  photoConsent Boolean       @default(false) @map("photo_consent")
+  medicalNotes String?       @map("medical_notes")
+  notes        String?
+  /// Set for pupils enrolled through a school programme (roster from the school, no parent account).
+  schoolId     String?       @map("school_id") @db.Uuid
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt    DateTime?     @map("deleted_at") @db.Timestamptz(6)
+
+  school          School?             @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+  branch          Branch              @relation(fields: [branchId], references: [id])
+  user            Profile?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  guardians       StudentGuardian[]
+  enrollments     Enrollment[]
+  attendance      Attendance[]
+  kitAssignments  KitAssignment[]
+  lessonProgress  LessonProgress[]
+  submissions     ProjectSubmission[]
+  badges          StudentBadge[]
+  milestones      StudentMilestone[]
+  invoices        Invoice[]
+  convertedFrom   Lead?
+  whatsappMessages WhatsAppMessage[]
+
+  @@index([branchId, status])
+  @@index([fullName])
+  @@map("students")
+}
+
+model StudentGuardian {
+  studentId        String  @map("student_id") @db.Uuid
+  guardianId       String  @map("guardian_id") @db.Uuid
+  relationship     String  @default("PARENT") // MOTHER, FATHER, GUARDIAN…
+  isPrimary        Boolean @default(false) @map("is_primary")
+  isBillingContact Boolean @default(false) @map("is_billing_contact")
+
+  student  Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  guardian Guardian @relation(fields: [guardianId], references: [id], onDelete: Cascade)
+
+  @@id([studentId, guardianId])
+  @@index([guardianId])
+  @@map("student_guardians")
+}
+
+// -----------------------------------------------------------------------------
+// MODULE 1 — LEADS, CRM, FREE TRIAL
+// -----------------------------------------------------------------------------
+
+model Lead {
+  id                 String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  branchId           String      @map("branch_id") @db.Uuid
+  parentName         String      @map("parent_name")
+  parentPhone        String      @map("parent_phone") @db.VarChar(20)
+  parentEmail        String?     @map("parent_email")
+  childName          String      @map("child_name")
+  childAge           Int         @map("child_age") @db.SmallInt
+  schoolName         String?     @map("school_name")
+  preferredCourseId  String?     @map("preferred_course_id") @db.Uuid
+  source             LeadSource  @default(WEBSITE)
+  status             LeadStatus  @default(NEW)
+  utmSource          String?     @map("utm_source")
+  utmMedium          String?     @map("utm_medium")
+  utmCampaign        String?     @map("utm_campaign")
+  notes              String?
+  consentAt          DateTime    @map("consent_at") @db.Timestamptz(6) // UU PDP consent
+  assignedToId       String?     @map("assigned_to_id") @db.Uuid
+  lastContactedAt    DateTime?   @map("last_contacted_at") @db.Timestamptz(6)
+  droppedReason      String?     @map("dropped_reason")
+  convertedStudentId String?     @unique @map("converted_student_id") @db.Uuid
+  convertedAt        DateTime?   @map("converted_at") @db.Timestamptz(6)
+  createdAt          DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch           Branch         @relation(fields: [branchId], references: [id])
+  preferredCourse  Course?        @relation(fields: [preferredCourseId], references: [id], onDelete: SetNull)
+  assignedTo       Profile?       @relation("LeadAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  convertedStudent Student?       @relation(fields: [convertedStudentId], references: [id], onDelete: SetNull)
+  activities       LeadActivity[]
+  trialBookings    TrialBooking[]
+  whatsappMessages WhatsAppMessage[]
+
+  @@index([branchId, status, createdAt(sort: Desc)])
+  @@index([parentPhone])
+  @@map("leads")
+}
+
+model LeadActivity {
+  id         String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  leadId     String           @map("lead_id") @db.Uuid
+  type       LeadActivityType
+  fromStatus LeadStatus?      @map("from_status")
+  toStatus   LeadStatus?      @map("to_status")
+  content    String?
+  actorId    String?          @map("actor_id") @db.Uuid // NULL = system
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  lead  Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  actor Profile? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([leadId, createdAt])
+  @@map("lead_activities")
+}
+
+/// Capacity = seats offered; services cap it at min(teacher.maxStudentsPerSlot, free kits of kitType).
+/// bookedCount is incremented atomically (see ARCHITECTURE.md §4); CHECK booked_count <= capacity in SQL.
+model TrialSlot {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  branchId    String    @map("branch_id") @db.Uuid
+  courseId    String?   @map("course_id") @db.Uuid // NULL = any trial-enabled course
+  teacherId   String    @map("teacher_id") @db.Uuid
+  roomId      String    @map("room_id") @db.Uuid
+  kitTypeId   String?   @map("kit_type_id") @db.Uuid
+  startsAt    DateTime  @map("starts_at") @db.Timestamptz(6)
+  endsAt      DateTime  @map("ends_at") @db.Timestamptz(6)
+  capacity    Int       @db.SmallInt
+  bookedCount Int       @default(0) @map("booked_count") @db.SmallInt
+  isPublished Boolean   @default(true) @map("is_published")
+  cancelledAt DateTime? @map("cancelled_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branch   Branch         @relation(fields: [branchId], references: [id])
+  course   Course?        @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  teacher  TeacherProfile @relation(fields: [teacherId], references: [id])
+  room     Room           @relation(fields: [roomId], references: [id])
+  kitType  KitType?       @relation(fields: [kitTypeId], references: [id], onDelete: SetNull)
+  bookings TrialBooking[]
+
+  @@index([branchId, startsAt])
+  @@index([teacherId, startsAt])
+  @@map("trial_slots")
+}
+
+model TrialBooking {
+  id                  String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  leadId              String             @map("lead_id") @db.Uuid
+  slotId              String             @map("slot_id") @db.Uuid
+  kitId               String?            @map("kit_id") @db.Uuid // reserved kit
+  status              TrialBookingStatus @default(BOOKED)
+  publicToken         String             @unique @default(dbgenerated("replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '')")) @map("public_token")
+  confirmedAt         DateTime?          @map("confirmed_at") @db.Timestamptz(6)
+  attendedAt          DateTime?          @map("attended_at") @db.Timestamptz(6)
+  cancelledAt         DateTime?          @map("cancelled_at") @db.Timestamptz(6)
+  cancelReason        String?            @map("cancel_reason")
+  teacherFeedback     String?            @map("teacher_feedback")
+  skillAssessment     Json?              @map("skill_assessment") // { logic: 4, motor: 3, focus: 5 }
+  recommendedCourseId String?            @map("recommended_course_id") @db.Uuid
+  rescheduledFromId   String?            @unique @map("rescheduled_from_id") @db.Uuid
+  createdAt           DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  lead              Lead          @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  slot              TrialSlot     @relation(fields: [slotId], references: [id])
+  kit               Kit?          @relation(fields: [kitId], references: [id], onDelete: SetNull)
+  recommendedCourse Course?       @relation(fields: [recommendedCourseId], references: [id], onDelete: SetNull)
+  rescheduledFrom   TrialBooking? @relation("TrialReschedule", fields: [rescheduledFromId], references: [id], onDelete: SetNull)
+  rescheduledTo     TrialBooking? @relation("TrialReschedule")
+
+  @@unique([leadId, slotId])
+  @@index([slotId, status])
+  @@map("trial_bookings")
+}
+
+// -----------------------------------------------------------------------------
+// MODULE 2 — COURSES, LMS, PROGRESS
+// -----------------------------------------------------------------------------
+
+model Course {
+  id                     String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code                   String      @unique @db.VarChar(20) // SCR-1, PY-2, ARD-1, ROS-1
+  slug                   String      @unique
+  name                   String
+  description            String?
+  track                  CourseTrack
+  level                  Int         @default(1) @db.SmallInt
+  minAge                 Int         @map("min_age") @db.SmallInt
+  maxAge                 Int         @map("max_age") @db.SmallInt
+  sessionDurationMinutes Int         @default(90) @map("session_duration_minutes") @db.SmallInt
+  totalSessions          Int?        @map("total_sessions") @db.SmallInt
+  requiredKitTypeId      String?     @map("required_kit_type_id") @db.Uuid
+  isTrialAvailable       Boolean     @default(true) @map("is_trial_available")
+  isActive               Boolean     @default(true) @map("is_active")
+  createdAt              DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  requiredKitType    KitType?       @relation(fields: [requiredKitTypeId], references: [id], onDelete: SetNull)
+  modules            CourseModule[]
+  projects           Project[]
+  badges             Badge[]
+  milestones         Milestone[]
+  batches            ClassBatch[]
+  billingPlans       BillingPlan[]
+  schoolDeals        SchoolDeal[]
+  schoolContracts    SchoolContract[]
+  leads              Lead[]
+  trialSlots         TrialSlot[]
+  trialRecommendations TrialBooking[]
+
+  @@index([track, level])
+  @@map("courses")
+}
+
+model CourseModule {
+  id          String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  courseId    String  @map("course_id") @db.Uuid
+  sortOrder   Int     @map("sort_order") @db.SmallInt
+  title       String
+  description String?
+
+  course  Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lessons Lesson[]
+
+  @@unique([courseId, sortOrder])
+  @@map("course_modules")
+}
+
+model Lesson {
+  id              String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  moduleId        String  @map("module_id") @db.Uuid
+  sortOrder       Int     @map("sort_order") @db.SmallInt
+  title           String
+  objectives      String?
+  contentUrl      String? @map("content_url") // slides / teacher guide
+  durationMinutes Int     @default(90) @map("duration_minutes") @db.SmallInt
+
+  module   CourseModule     @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  progress LessonProgress[]
+  projects Project[]
+  sessions ClassSession[]
+
+  @@unique([moduleId, sortOrder])
+  @@map("lessons")
+}
+
+model Project {
+  id            String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  courseId      String        @map("course_id") @db.Uuid
+  lessonId      String?       @map("lesson_id") @db.Uuid
+  title         String
+  brief         String
+  skillCategory SkillCategory @map("skill_category")
+  rubric        Json? // [{ criterion, weight, levels: [...] }]
+  maxScore      Int           @default(100) @map("max_score") @db.SmallInt
+  isActive      Boolean       @default(true) @map("is_active")
+
+  course      Course              @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lesson      Lesson?             @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  submissions ProjectSubmission[]
+
+  @@index([courseId])
+  @@map("projects")
+}
+
+model ProjectSubmission {
+  id           String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId    String         @map("project_id") @db.Uuid
+  studentId    String         @map("student_id") @db.Uuid
+  attempt      Int            @default(1) @db.SmallInt
+  status       ProgressStatus @default(SUBMITTED)
+  workUrl      String?        @map("work_url") // Scratch project link, GitHub repo, video
+  attachments  Json? // [{ path, mime, size }] in Supabase Storage
+  score        Int?           @db.SmallInt
+  feedback     String?
+  reviewedById String?        @map("reviewed_by_id") @db.Uuid
+  submittedAt  DateTime       @default(now()) @map("submitted_at") @db.Timestamptz(6)
+  reviewedAt   DateTime?      @map("reviewed_at") @db.Timestamptz(6)
+
+  project    Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  student    Student        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  reviewedBy Profile?       @relation(fields: [reviewedById], references: [id], onDelete: SetNull)
+  badges     StudentBadge[]
+
+  @@unique([projectId, studentId, attempt])
+  @@index([status, submittedAt])
+  @@map("project_submissions")
+}
+
+model LessonProgress {
+  id          String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  studentId   String         @map("student_id") @db.Uuid
+  lessonId    String         @map("lesson_id") @db.Uuid
+  status      ProgressStatus @default(NOT_STARTED)
+  teacherNote String?        @map("teacher_note")
+  completedAt DateTime?      @map("completed_at") @db.Timestamptz(6)
+  updatedAt   DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  lesson  Lesson  @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, lessonId])
+  @@map("lesson_progress")
+}
+
+model Badge {
+  id          String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code        String        @unique @db.VarChar(40) // BLOCK_LOOPS_BRONZE
+  name        String
+  description String?
+  category    SkillCategory
+  tier        BadgeTier     @default(BRONZE)
+  iconUrl     String?       @map("icon_url")
+  courseId    String?       @map("course_id") @db.Uuid
+  criteria    Json? // machine-evaluable rule, e.g. { type: "projects_completed", category, min: 3 }
+  isActive    Boolean       @default(true) @map("is_active")
+
+  course Course?        @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  awards StudentBadge[]
+
+  @@index([category, tier])
+  @@map("badges")
+}
+
+model StudentBadge {
+  id                   String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  studentId            String   @map("student_id") @db.Uuid
+  badgeId              String   @map("badge_id") @db.Uuid
+  evidenceSubmissionId String?  @map("evidence_submission_id") @db.Uuid
+  awardedById          String?  @map("awarded_by_id") @db.Uuid // NULL = auto-awarded
+  note                 String?
+  awardedAt            DateTime @default(now()) @map("awarded_at") @db.Timestamptz(6)
+
+  student            Student            @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  badge              Badge              @relation(fields: [badgeId], references: [id])
+  evidenceSubmission ProjectSubmission? @relation(fields: [evidenceSubmissionId], references: [id], onDelete: SetNull)
+  awardedBy          Profile?           @relation(fields: [awardedById], references: [id], onDelete: SetNull)
+
+  @@unique([studentId, badgeId])
+  @@map("student_badges")
+}
+
+model Milestone {
+  id          String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  courseId    String  @map("course_id") @db.Uuid
+  sortOrder   Int     @map("sort_order") @db.SmallInt
+  title       String // "Builds a line-following robot"
+  description String?
+
+  course       Course             @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  achievements StudentMilestone[]
+
+  @@unique([courseId, sortOrder])
+  @@map("milestones")
+}
+
+model StudentMilestone {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  studentId    String   @map("student_id") @db.Uuid
+  milestoneId  String   @map("milestone_id") @db.Uuid
+  verifiedById String?  @map("verified_by_id") @db.Uuid
+  achievedAt   DateTime @default(now()) @map("achieved_at") @db.Timestamptz(6)
+
+  student    Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  milestone  Milestone @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+  verifiedBy Profile?  @relation(fields: [verifiedById], references: [id], onDelete: SetNull)
+
+  @@unique([studentId, milestoneId])
+  @@map("student_milestones")
+}
+
+// -----------------------------------------------------------------------------
+// MODULE 2 — OPERATIONS: ROOMS, KITS, BATCHES, SESSIONS, ATTENDANCE
+// -----------------------------------------------------------------------------
+
+model Room {
+  id       String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  branchId String  @map("branch_id") @db.Uuid
+  name     String // "Lab A"
+  capacity Int     @db.SmallInt
+  isActive Boolean @default(true) @map("is_active")
+
+  branch     Branch          @relation(fields: [branchId], references: [id])
+  batches    ClassBatch[]
+  schedules  ClassSchedule[]
+  sessions   ClassSession[]
+  trialSlots TrialSlot[]
+  school     School?
+
+  @@unique([branchId, name])
+  @@map("rooms")
+}
+
+model KitType {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code         String   @unique @db.VarChar(30) // LEGO-SPIKE-PRIME, ARD-UNO-STARTER
+  name         String
+  manufacturer String?
+  unitCost     Decimal  @default(0) @map("unit_cost") @db.Decimal(18, 2)
+  salePrice    Decimal? @map("sale_price") @db.Decimal(18, 2)
+  isActive     Boolean  @default(true) @map("is_active")
+
+  kits       Kit[]
+  courses    Course[]
+  trialSlots TrialSlot[]
+
+  @@map("kit_types")
+}
+
+model Kit {
+  id                String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kitTypeId         String       @map("kit_type_id") @db.Uuid
+  branchId          String       @map("branch_id") @db.Uuid
+  serialNumber      String       @unique @map("serial_number")
+  assetTag          String?      @unique @map("asset_tag") // printed QR label
+  status            KitStatus    @default(AVAILABLE)
+  condition         KitCondition @default(NEW)
+  purchaseDate      DateTime?    @map("purchase_date") @db.Date
+  purchaseCost      Decimal?     @map("purchase_cost") @db.Decimal(18, 2)
+  lastMaintenanceAt DateTime?    @map("last_maintenance_at") @db.Timestamptz(6)
+  notes             String?
+  createdAt         DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  kitType         KitType             @relation(fields: [kitTypeId], references: [id])
+  branch          Branch              @relation(fields: [branchId], references: [id])
+  assignments     KitAssignment[]
+  maintenanceLogs KitMaintenanceLog[]
+  trialBookings   TrialBooking[]
+  invoiceItems    InvoiceItem[]
+
+  @@index([branchId, kitTypeId, status])
+  @@map("kits")
+}
+
+/// One open assignment per kit (partial unique index WHERE returned_at IS NULL in SQL).
+model KitAssignment {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kitId           String        @map("kit_id") @db.Uuid
+  studentId       String?       @map("student_id") @db.Uuid
+  batchId         String?       @map("batch_id") @db.Uuid // term-long allocation
+  sessionId       String?       @map("session_id") @db.Uuid // single-session allocation
+  assignedById    String        @map("assigned_by_id") @db.Uuid
+  assignedAt      DateTime      @default(now()) @map("assigned_at") @db.Timestamptz(6)
+  dueBackAt       DateTime?     @map("due_back_at") @db.Timestamptz(6)
+  returnedAt      DateTime?     @map("returned_at") @db.Timestamptz(6)
+  returnCondition KitCondition? @map("return_condition")
+  missingParts    String?       @map("missing_parts")
+
+  kit        Kit           @relation(fields: [kitId], references: [id])
+  student    Student?      @relation(fields: [studentId], references: [id], onDelete: SetNull)
+  batch      ClassBatch?   @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  session    ClassSession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  assignedBy Profile       @relation(fields: [assignedById], references: [id])
+
+  @@index([kitId, assignedAt(sort: Desc)])
+  @@index([studentId])
+  @@map("kit_assignments")
+}
+
+model KitMaintenanceLog {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kitId        String    @map("kit_id") @db.Uuid
+  reportedById String    @map("reported_by_id") @db.Uuid
+  issue        String
+  actionTaken  String?   @map("action_taken")
+  cost         Decimal   @default(0) @db.Decimal(18, 2)
+  expenseId    String?   @unique @map("expense_id") @db.Uuid // links cost to accounting
+  startedAt    DateTime  @default(now()) @map("started_at") @db.Timestamptz(6)
+  resolvedAt   DateTime? @map("resolved_at") @db.Timestamptz(6)
+
+  kit        Kit      @relation(fields: [kitId], references: [id])
+  reportedBy Profile  @relation(fields: [reportedById], references: [id])
+  expense    Expense? @relation(fields: [expenseId], references: [id], onDelete: SetNull)
+
+  @@index([kitId, startedAt(sort: Desc)])
+  @@map("kit_maintenance_logs")
+}
+
+model ClassBatch {
+  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code             String           @unique @db.VarChar(30) // BDG-PY1-2026A
+  name             String
+  branchId         String           @map("branch_id") @db.Uuid
+  courseId         String           @map("course_id") @db.Uuid
+  primaryTeacherId String           @map("primary_teacher_id") @db.Uuid
+  defaultRoomId    String?          @map("default_room_id") @db.Uuid
+  capacity         Int              @db.SmallInt
+  startDate        DateTime         @map("start_date") @db.Date
+  endDate          DateTime?        @map("end_date") @db.Date
+  status           ClassBatchStatus @default(PLANNED)
+  /// Set for an on-site class run under a school contract (B2B extracurricular).
+  schoolContractId String?          @unique @map("school_contract_id") @db.Uuid
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  schoolContract SchoolContract? @relation(fields: [schoolContractId], references: [id], onDelete: SetNull)
+  branch         Branch          @relation(fields: [branchId], references: [id])
+  course         Course          @relation(fields: [courseId], references: [id])
+  primaryTeacher TeacherProfile  @relation(fields: [primaryTeacherId], references: [id])
+  defaultRoom    Room?           @relation(fields: [defaultRoomId], references: [id], onDelete: SetNull)
+  schedules      ClassSchedule[]
+  sessions       ClassSession[]
+  enrollments    Enrollment[]
+  kitAssignments KitAssignment[]
+
+  @@index([branchId, status])
+  @@index([primaryTeacherId])
+  @@map("class_batches")
+}
+
+/// Recurring rule; session-generator materialises ClassSession rows from it.
+model ClassSchedule {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  batchId       String    @map("batch_id") @db.Uuid
+  roomId        String?   @map("room_id") @db.Uuid
+  dayOfWeek     Int       @map("day_of_week") @db.SmallInt
+  startMinute   Int       @map("start_minute") @db.SmallInt
+  endMinute     Int       @map("end_minute") @db.SmallInt
+  effectiveFrom DateTime  @map("effective_from") @db.Date
+  effectiveTo   DateTime? @map("effective_to") @db.Date
+
+  batch ClassBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  room  Room?      @relation(fields: [roomId], references: [id], onDelete: SetNull)
+
+  @@index([batchId])
+  @@map("class_schedules")
+}
+
+/// Room and teacher double-booking prevented by EXCLUDE constraints in SQL.
+model ClassSession {
+  id            String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  batchId       String        @map("batch_id") @db.Uuid
+  branchId      String        @map("branch_id") @db.Uuid // denormalised for RLS & reporting
+  roomId        String        @map("room_id") @db.Uuid
+  teacherId     String        @map("teacher_id") @db.Uuid // may differ from batch teacher (substitute)
+  lessonId      String?       @map("lesson_id") @db.Uuid
+  sessionNumber Int           @map("session_number") @db.SmallInt
+  startsAt      DateTime      @map("starts_at") @db.Timestamptz(6)
+  endsAt        DateTime      @map("ends_at") @db.Timestamptz(6)
+  status        SessionStatus @default(SCHEDULED)
+  qrNonce       String?       @map("qr_nonce") // rotated; part of HMAC payload so old QRs die
+  startedAt     DateTime?     @map("started_at") @db.Timestamptz(6)
+  teacherNotes  String?       @map("teacher_notes")
+  cancelReason  String?       @map("cancel_reason")
+
+  batch          ClassBatch      @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  branch         Branch          @relation(fields: [branchId], references: [id])
+  room           Room            @relation(fields: [roomId], references: [id])
+  teacher        TeacherProfile  @relation(fields: [teacherId], references: [id])
+  lesson         Lesson?         @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  attendance     Attendance[]
+  kitAssignments KitAssignment[]
+
+  @@unique([batchId, sessionNumber])
+  @@index([branchId, startsAt])
+  @@index([teacherId, startsAt])
+  @@map("class_sessions")
+}
+
+model Enrollment {
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  studentId      String           @map("student_id") @db.Uuid
+  batchId        String           @map("batch_id") @db.Uuid
+  status         EnrollmentStatus @default(ACTIVE)
+  startDate      DateTime         @map("start_date") @db.Date
+  endDate        DateTime?        @map("end_date") @db.Date
+  withdrawReason String?          @map("withdraw_reason")
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  student      Student       @relation(fields: [studentId], references: [id])
+  batch        ClassBatch    @relation(fields: [batchId], references: [id])
+  attendance   Attendance[]
+  subscription Subscription?
+
+  @@unique([studentId, batchId])
+  @@index([batchId, status])
+  @@map("enrollments")
+}
+
+model Attendance {
+  id           String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sessionId    String           @map("session_id") @db.Uuid
+  studentId    String           @map("student_id") @db.Uuid
+  enrollmentId String?          @map("enrollment_id") @db.Uuid // NULL = make-up / guest
+  status       AttendanceStatus
+  method       AttendanceMethod
+  checkInAt    DateTime?        @map("check_in_at") @db.Timestamptz(6)
+  recordedById String?          @map("recorded_by_id") @db.Uuid
+  note         String?
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  session    ClassSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  student    Student      @relation(fields: [studentId], references: [id])
+  enrollment Enrollment?  @relation(fields: [enrollmentId], references: [id], onDelete: SetNull)
+  recordedBy Profile?     @relation(fields: [recordedById], references: [id], onDelete: SetNull)
+
+  @@unique([sessionId, studentId])
+  @@index([studentId, createdAt])
+  @@map("attendance")
+}
+
+// -----------------------------------------------------------------------------
+// MODULE 3 — BILLING, INVOICES, PAYMENTS
+// -----------------------------------------------------------------------------
+
+model BillingPlan {
+  id               String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code             String       @unique @db.VarChar(30) // PY1-MONTHLY, ARD1-TERM-12
+  name             String
+  courseId         String?      @map("course_id") @db.Uuid
+  branchId         String?      @map("branch_id") @db.Uuid // NULL = all branches
+  cycle            BillingCycle
+  price            Decimal      @db.Decimal(18, 2)
+  sessionsIncluded Int?         @map("sessions_included") @db.SmallInt
+  termMonths       Int?         @map("term_months") @db.SmallInt // for TERM: revenue recognised over N months
+  registrationFee  Decimal      @default(0) @map("registration_fee") @db.Decimal(18, 2)
+  taxRate          Decimal      @default(0) @map("tax_rate") @db.Decimal(5, 4) // education services typically PPN-exempt
+  isActive         Boolean      @default(true) @map("is_active")
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  course        Course?        @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  branch        Branch?        @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  subscriptions Subscription[]
+
+  @@map("billing_plans")
+}
+
+model Subscription {
+  id                   String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  enrollmentId         String             @unique @map("enrollment_id") @db.Uuid
+  guardianId           String             @map("guardian_id") @db.Uuid // payer
+  planId               String             @map("plan_id") @db.Uuid
+  branchId             String             @map("branch_id") @db.Uuid
+  status               SubscriptionStatus @default(ACTIVE)
+  priceOverride        Decimal?           @map("price_override") @db.Decimal(18, 2)
+  discountPercent      Decimal            @default(0) @map("discount_percent") @db.Decimal(5, 2) // sibling / early-bird
+  billingDay           Int                @default(1) @map("billing_day") @db.SmallInt // 1..28
+  paymentTermDays      Int                @default(7) @map("payment_term_days") @db.SmallInt
+  startDate            DateTime           @map("start_date") @db.Date
+  endDate              DateTime?          @map("end_date") @db.Date
+  nextBillingDate      DateTime           @map("next_billing_date") @db.Date
+  lastBilledPeriodEnd  DateTime?          @map("last_billed_period_end") @db.Date
+  cancelledAt          DateTime?          @map("cancelled_at") @db.Timestamptz(6)
+  createdAt            DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  enrollment Enrollment  @relation(fields: [enrollmentId], references: [id])
+  guardian   Guardian    @relation(fields: [guardianId], references: [id])
+  plan       BillingPlan @relation(fields: [planId], references: [id])
+  branch     Branch      @relation(fields: [branchId], references: [id])
+  invoices   Invoice[]
+
+  @@index([status, nextBillingDate])
+  @@map("subscriptions")
+}
+
+/// Gapless per-branch-per-month numbering for invoices (INV) and journals (JE),
+/// incremented atomically by next_document_number() in SQL.
+model DocumentSequence {
+  branchId  String @map("branch_id") @db.Uuid
+  prefix    String @db.VarChar(5) // INV, JE
+  period    String @db.Char(6) // YYYYMM
+  lastValue Int    @default(0) @map("last_value")
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@id([branchId, prefix, period])
+  @@map("document_sequences")
+}
+
+model Invoice {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  number         String        @unique @db.VarChar(40) // INV/BDG/202610/0001
+  branchId       String        @map("branch_id") @db.Uuid
+  guardianId     String        @map("guardian_id") @db.Uuid
+  studentId      String?       @map("student_id") @db.Uuid
+  subscriptionId String?       @map("subscription_id") @db.Uuid
+  status         InvoiceStatus @default(DRAFT)
+  issueDate      DateTime      @map("issue_date") @db.Date
+  dueDate        DateTime      @map("due_date") @db.Date
+  periodStart    DateTime?     @map("period_start") @db.Date
+  periodEnd      DateTime?     @map("period_end") @db.Date
+  currency       String        @default("IDR") @db.Char(3)
+  subtotal       Decimal       @default(0) @db.Decimal(18, 2)
+  discountTotal  Decimal       @default(0) @map("discount_total") @db.Decimal(18, 2)
+  taxTotal       Decimal       @default(0) @map("tax_total") @db.Decimal(18, 2)
+  total          Decimal       @default(0) @db.Decimal(18, 2)
+  amountPaid     Decimal       @default(0) @map("amount_paid") @db.Decimal(18, 2)
+  /// Settled without cash: credit notes, write-offs and applied customer credit (ArAdjustment).
+  /// Outstanding = total − amount_paid − credited_amount.
+  creditedAmount Decimal       @default(0) @map("credited_amount") @db.Decimal(18, 2)
+  publicToken    String        @unique @default(dbgenerated("replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '')")) @map("public_token") // /pay/[token]
+  notes          String?
+  lastReminderAt DateTime?     @map("last_reminder_at") @db.Timestamptz(6)
+  sentAt         DateTime?     @map("sent_at") @db.Timestamptz(6)
+  paidAt         DateTime?     @map("paid_at") @db.Timestamptz(6)
+  voidedAt       DateTime?     @map("voided_at") @db.Timestamptz(6)
+  voidReason     String?       @map("void_reason")
+  createdById    String?       @map("created_by_id") @db.Uuid // NULL = recurring job
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch         Branch         @relation(fields: [branchId], references: [id])
+  guardian       Guardian       @relation(fields: [guardianId], references: [id])
+  student        Student?       @relation(fields: [studentId], references: [id], onDelete: SetNull)
+  subscription   Subscription?  @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  createdBy      Profile?       @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  items          InvoiceItem[]
+  payments       Payment[]
+  journalEntries JournalEntry[]
+  arAdjustments  ArAdjustment[]
+
+  /// Idempotency for the recurring job: one invoice per subscription per period.
+  @@unique([subscriptionId, periodStart])
+  @@index([branchId, status, dueDate])
+  @@index([guardianId])
+  @@map("invoices")
+}
+
+model InvoiceItem {
+  id               String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  invoiceId        String          @map("invoice_id") @db.Uuid
+  type             InvoiceItemType
+  description      String
+  quantity         Decimal         @default(1) @db.Decimal(10, 2)
+  unitPrice        Decimal         @map("unit_price") @db.Decimal(18, 2)
+  discount         Decimal         @default(0) @db.Decimal(18, 2)
+  amount           Decimal         @db.Decimal(18, 2) // quantity * unit_price - discount
+  revenueAccountId String?         @map("revenue_account_id") @db.Uuid // override posting-rule default
+  kitId            String?         @map("kit_id") @db.Uuid // KIT_SALE
+  sortOrder        Int             @default(0) @map("sort_order") @db.SmallInt
+
+  invoice        Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  revenueAccount Account? @relation(fields: [revenueAccountId], references: [id], onDelete: SetNull)
+  kit            Kit?     @relation(fields: [kitId], references: [id], onDelete: SetNull)
+
+  @@index([invoiceId])
+  @@map("invoice_items")
+}
+
+model Payment {
+  id             String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  invoiceId      String          @map("invoice_id") @db.Uuid
+  branchId       String          @map("branch_id") @db.Uuid
+  amount         Decimal         @db.Decimal(18, 2)
+  feeAmount      Decimal         @default(0) @map("fee_amount") @db.Decimal(18, 2) // gateway MDR
+  /// Part of `amount` not applied to the invoice (paid twice / paid after void) → customer credit.
+  overpaidAmount Decimal         @default(0) @map("overpaid_amount") @db.Decimal(18, 2)
+  method         PaymentMethod
+  provider       PaymentProvider
+  status         PaymentStatus   @default(PENDING)
+  orderId        String          @unique @map("order_id") // our reference sent to gateway
+  externalId     String?         @map("external_id") // gateway transaction id
+  vaNumber       String?         @map("va_number")
+  vaBank         String?         @map("va_bank")
+  qrString       String?         @map("qr_string")
+  redirectUrl    String?         @map("redirect_url")
+  expiresAt      DateTime?       @map("expires_at") @db.Timestamptz(6)
+  paidAt         DateTime?       @map("paid_at") @db.Timestamptz(6)
+  failureReason  String?         @map("failure_reason")
+  gatewayPayload Json?           @map("gateway_payload") // sanitised last response
+  receivedById   String?         @map("received_by_id") @db.Uuid // manual cash/transfer
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  invoice        Invoice               @relation(fields: [invoiceId], references: [id])
+  branch         Branch                @relation(fields: [branchId], references: [id])
+  receivedBy     Profile?              @relation(fields: [receivedById], references: [id], onDelete: SetNull)
+  webhookEvents  PaymentWebhookEvent[]
+  journalEntries JournalEntry[]
+
+  @@unique([provider, externalId])
+  @@index([invoiceId, status])
+  @@map("payments")
+}
+
+/// Raw webhook inbox — idempotency + audit trail. Service-role access only.
+model PaymentWebhookEvent {
+  id              String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  provider        PaymentProvider
+  eventKey        String          @map("event_key") // provider event id, or orderId+status+timestamp
+  paymentId       String?         @map("payment_id") @db.Uuid
+  signatureValid  Boolean         @map("signature_valid")
+  payload         Json
+  processedAt     DateTime?       @map("processed_at") @db.Timestamptz(6)
+  processingError String?         @map("processing_error")
+  receivedAt      DateTime        @default(now()) @map("received_at") @db.Timestamptz(6)
+
+  payment Payment? @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+
+  @@unique([provider, eventKey])
+  @@index([processedAt])
+  @@map("payment_webhook_events")
+}
+
+// -----------------------------------------------------------------------------
+// MODULE 4 — ACCOUNTING (double-entry)
+// -----------------------------------------------------------------------------
+
+/// Chart of Accounts — global; branch is a dimension on journal lines.
+model Account {
+  id               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code             String            @unique @db.VarChar(10) // 4-1100
+  name             String
+  type             AccountType
+  subtype          AccountSubtype
+  normalBalance    NormalBalance     @map("normal_balance")
+  cashFlowCategory CashFlowCategory? @map("cash_flow_category")
+  parentId         String?           @map("parent_id") @db.Uuid
+  isPostable       Boolean           @default(true) @map("is_postable") // false = header account
+  systemKey        String?           @unique @map("system_key") // posting-rule lookup: AR_TUITION, GATEWAY_CLEARING…
+  description      String?
+  isActive         Boolean           @default(true) @map("is_active")
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  parent           Account?      @relation("AccountHierarchy", fields: [parentId], references: [id])
+  children         Account[]     @relation("AccountHierarchy")
+  journalLines     JournalLine[]
+  invoiceItems     InvoiceItem[]
+  expenseCategory  Expense[]     @relation("ExpenseCategoryAccount")
+  expensePaidFrom  Expense[]     @relation("ExpensePaymentAccount")
+  vendorsDefault   Vendor[]
+  billLines        BillLine[]
+  billPaymentsFrom BillPayment[]
+  arRefundsFrom    ArAdjustment[]
+  cashAccount      CashAccount?
+  transfersFrom    CashTransfer[] @relation("TransferFrom")
+  transfersTo      CashTransfer[] @relation("TransferTo")
+  schoolReceipts   SchoolPayment[]
+
+  @@index([type, code])
+  @@map("accounts")
+}
+
+model FiscalPeriod {
+  id         String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  year       Int                @db.SmallInt
+  month      Int                @db.SmallInt
+  startDate  DateTime           @map("start_date") @db.Date
+  endDate    DateTime           @map("end_date") @db.Date
+  status     FiscalPeriodStatus @default(OPEN)
+  closedAt   DateTime?          @map("closed_at") @db.Timestamptz(6)
+  closedById String?            @map("closed_by_id") @db.Uuid
+
+  closedBy       Profile?       @relation(fields: [closedById], references: [id], onDelete: SetNull)
+  journalEntries JournalEntry[]
+
+  @@unique([year, month])
+  @@map("fiscal_periods")
+}
+
+/// Posted entries are immutable (trigger); corrections are REVERSAL entries.
+/// Balanced debits = credits enforced by deferred constraint trigger.
+model JournalEntry {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  number         String        @unique @db.VarChar(40) // JE/BDG/202610/00042
+  branchId       String        @map("branch_id") @db.Uuid
+  fiscalPeriodId String        @map("fiscal_period_id") @db.Uuid
+  entryDate      DateTime      @map("entry_date") @db.Date
+  description    String
+  sourceType     JournalSource @map("source_type")
+  status         JournalStatus @default(DRAFT)
+  invoiceId      String?       @map("invoice_id") @db.Uuid
+  paymentId      String?       @map("payment_id") @db.Uuid
+  expenseId      String?       @map("expense_id") @db.Uuid
+  billId         String?       @map("bill_id") @db.Uuid
+  billPaymentId  String?       @map("bill_payment_id") @db.Uuid
+  arAdjustmentId String?       @map("ar_adjustment_id") @db.Uuid
+  cashTransferId String?       @map("cash_transfer_id") @db.Uuid
+  bankLineId     String?       @map("bank_line_id") @db.Uuid // reconciliation adjustment
+  schoolInvoiceId String?      @map("school_invoice_id") @db.Uuid
+  schoolPaymentId String?      @map("school_payment_id") @db.Uuid
+  reversalOfId   String?       @unique @map("reversal_of_id") @db.Uuid
+  createdById    String?       @map("created_by_id") @db.Uuid // NULL = system posting rule
+  postedById     String?       @map("posted_by_id") @db.Uuid
+  postedAt       DateTime?     @map("posted_at") @db.Timestamptz(6)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branch       Branch        @relation(fields: [branchId], references: [id])
+  fiscalPeriod FiscalPeriod  @relation(fields: [fiscalPeriodId], references: [id])
+  invoice      Invoice?      @relation(fields: [invoiceId], references: [id])
+  payment      Payment?      @relation(fields: [paymentId], references: [id])
+  expense      Expense?      @relation(fields: [expenseId], references: [id])
+  bill         Bill?              @relation(fields: [billId], references: [id])
+  billPayment  BillPayment?       @relation(fields: [billPaymentId], references: [id])
+  arAdjustment ArAdjustment?      @relation(fields: [arAdjustmentId], references: [id])
+  cashTransfer CashTransfer?      @relation(fields: [cashTransferId], references: [id])
+  bankLine     BankStatementLine? @relation(fields: [bankLineId], references: [id])
+  schoolInvoice SchoolInvoice?    @relation(fields: [schoolInvoiceId], references: [id])
+  schoolPayment SchoolPayment?    @relation(fields: [schoolPaymentId], references: [id])
+  reversalOf  JournalEntry? @relation("JournalReversal", fields: [reversalOfId], references: [id])
+  reversedBy   JournalEntry? @relation("JournalReversal")
+  createdBy    Profile?      @relation("JournalCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  postedBy     Profile?      @relation("JournalPostedBy", fields: [postedById], references: [id], onDelete: SetNull)
+  lines        JournalLine[]
+
+  @@index([branchId, entryDate])
+  @@index([status, entryDate])
+  @@index([sourceType, invoiceId])
+  @@map("journal_entries")
+}
+
+/// Exactly one of debit/credit is > 0 (CHECK in SQL). branch_id copied from entry by trigger.
+model JournalLine {
+  id             String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  journalEntryId String  @map("journal_entry_id") @db.Uuid
+  lineNo         Int     @map("line_no") @db.SmallInt
+  accountId      String  @map("account_id") @db.Uuid
+  branchId       String  @map("branch_id") @db.Uuid
+  debit          Decimal @default(0) @db.Decimal(18, 2)
+  credit         Decimal @default(0) @db.Decimal(18, 2)
+  memo           String?
+
+  journalEntry JournalEntry       @relation(fields: [journalEntryId], references: [id], onDelete: Cascade)
+  account      Account            @relation(fields: [accountId], references: [id])
+  branch       Branch             @relation(fields: [branchId], references: [id])
+  bankMatch    BankStatementLine?
+
+  @@unique([journalEntryId, lineNo])
+  @@index([accountId, branchId])
+  @@map("journal_lines")
+}
+
+/// Instructor salaries, rent, utilities, component maintenance, marketing…
+model Expense {
+  id                String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  branchId          String        @map("branch_id") @db.Uuid
+  expenseDate       DateTime      @map("expense_date") @db.Date
+  categoryAccountId String        @map("category_account_id") @db.Uuid // 5-xxxx / 6-xxxx
+  paymentAccountId  String?       @map("payment_account_id") @db.Uuid // cash/bank; NULL until paid (then A/P)
+  vendorName        String?       @map("vendor_name")
+  description       String
+  amount            Decimal       @db.Decimal(18, 2)
+  taxAmount         Decimal       @default(0) @map("tax_amount") @db.Decimal(18, 2)
+  receiptPath       String?       @map("receipt_path") // Supabase Storage (private bucket)
+  status            ExpenseStatus @default(DRAFT)
+  createdById       String        @map("created_by_id") @db.Uuid
+  approvedById      String?       @map("approved_by_id") @db.Uuid
+  approvedAt        DateTime?     @map("approved_at") @db.Timestamptz(6)
+  paidAt            DateTime?     @map("paid_at") @db.Timestamptz(6)
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch          Branch             @relation(fields: [branchId], references: [id])
+  categoryAccount Account            @relation("ExpenseCategoryAccount", fields: [categoryAccountId], references: [id])
+  paymentAccount  Account?           @relation("ExpensePaymentAccount", fields: [paymentAccountId], references: [id])
+  createdBy       Profile            @relation("ExpenseCreatedBy", fields: [createdById], references: [id])
+  approvedBy      Profile?           @relation("ExpenseApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  maintenanceLog  KitMaintenanceLog?
+  journalEntries  JournalEntry[]
+
+  @@index([branchId, expenseDate])
+  @@index([status])
+  @@map("expenses")
+}
+
+// -----------------------------------------------------------------------------
+// ACCOUNTS PAYABLE
+// -----------------------------------------------------------------------------
+
+/// Suppliers: landlord, PLN, kit distributors, freelance instructors… Shared by all branches.
+model Vendor {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code             String   @unique @db.VarChar(20) // V-PLN
+  name             String
+  taxId            String?  @map("tax_id") @db.VarChar(30) // NPWP
+  email            String?
+  phone            String?  @db.VarChar(20)
+  address          String?
+  bankName         String?  @map("bank_name")
+  bankAccountNo    String?  @map("bank_account_no") @db.VarChar(40)
+  bankAccountName  String?  @map("bank_account_name")
+  paymentTermDays  Int      @default(30) @map("payment_term_days") @db.SmallInt
+  defaultAccountId String?  @map("default_account_id") @db.Uuid // usual expense account
+  isActive         Boolean  @default(true) @map("is_active")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  defaultAccount Account?      @relation(fields: [defaultAccountId], references: [id], onDelete: SetNull)
+  bills          Bill[]
+  payments       BillPayment[]
+
+  @@map("vendors")
+}
+
+/// Vendor bill. DRAFT → OPEN (posted: Dr lines + input tax / Cr A/P) → PARTIALLY_PAID → PAID; VOID reverses.
+model Bill {
+  id              String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  number          String     @unique @db.VarChar(40) // BILL/BDG/202611/0001
+  branchId        String     @map("branch_id") @db.Uuid
+  vendorId        String     @map("vendor_id") @db.Uuid
+  vendorInvoiceNo String?    @map("vendor_invoice_no") @db.VarChar(60)
+  billDate        DateTime   @map("bill_date") @db.Date
+  dueDate         DateTime   @map("due_date") @db.Date
+  status          BillStatus @default(DRAFT)
+  subtotal        Decimal    @default(0) @db.Decimal(18, 2)
+  taxTotal        Decimal    @default(0) @map("tax_total") @db.Decimal(18, 2) // PPN masukan
+  total           Decimal    @default(0) @db.Decimal(18, 2)
+  amountPaid      Decimal    @default(0) @map("amount_paid") @db.Decimal(18, 2)
+  notes           String?
+  createdById     String     @map("created_by_id") @db.Uuid
+  approvedById    String?    @map("approved_by_id") @db.Uuid
+  approvedAt      DateTime?  @map("approved_at") @db.Timestamptz(6)
+  voidedAt        DateTime?  @map("voided_at") @db.Timestamptz(6)
+  voidReason      String?    @map("void_reason")
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch         Branch                  @relation(fields: [branchId], references: [id])
+  vendor         Vendor                  @relation(fields: [vendorId], references: [id])
+  createdBy      Profile                 @relation("BillCreatedBy", fields: [createdById], references: [id])
+  approvedBy     Profile?                @relation("BillApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  lines          BillLine[]
+  allocations    BillPaymentAllocation[]
+  journalEntries JournalEntry[]
+
+  @@index([branchId, status, dueDate])
+  @@index([vendorId, billDate])
+  @@map("bills")
+}
+
+model BillLine {
+  id          String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  billId      String  @map("bill_id") @db.Uuid
+  lineNo      Int     @map("line_no") @db.SmallInt
+  accountId   String  @map("account_id") @db.Uuid // expense or asset account
+  description String
+  amount      Decimal @db.Decimal(18, 2)
+
+  bill    Bill    @relation(fields: [billId], references: [id], onDelete: Cascade)
+  account Account @relation(fields: [accountId], references: [id])
+
+  @@unique([billId, lineNo])
+  @@map("bill_lines")
+}
+
+/// One payment to a vendor, allocated across one or more of its open bills.
+model BillPayment {
+  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  number           String           @unique @db.VarChar(40) // BPAY/BDG/202611/0001
+  branchId         String           @map("branch_id") @db.Uuid
+  vendorId         String           @map("vendor_id") @db.Uuid
+  paymentDate      DateTime         @map("payment_date") @db.Date
+  paymentAccountId String           @map("payment_account_id") @db.Uuid // cash / bank
+  amount           Decimal          @db.Decimal(18, 2)
+  reference        String?          @db.VarChar(100)
+  notes            String?
+  status           FinanceDocStatus @default(POSTED)
+  createdById      String           @map("created_by_id") @db.Uuid
+  voidedAt         DateTime?        @map("voided_at") @db.Timestamptz(6)
+  voidReason       String?          @map("void_reason")
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branch         Branch                  @relation(fields: [branchId], references: [id])
+  vendor         Vendor                  @relation(fields: [vendorId], references: [id])
+  paymentAccount Account                 @relation(fields: [paymentAccountId], references: [id])
+  createdBy      Profile                 @relation(fields: [createdById], references: [id])
+  allocations    BillPaymentAllocation[]
+  journalEntries JournalEntry[]
+
+  @@index([vendorId, paymentDate])
+  @@index([branchId, paymentDate])
+  @@map("bill_payments")
+}
+
+model BillPaymentAllocation {
+  id            String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  billPaymentId String  @map("bill_payment_id") @db.Uuid
+  billId        String  @map("bill_id") @db.Uuid
+  amount        Decimal @db.Decimal(18, 2)
+
+  billPayment BillPayment @relation(fields: [billPaymentId], references: [id], onDelete: Cascade)
+  bill        Bill        @relation(fields: [billId], references: [id])
+
+  @@unique([billPaymentId, billId])
+  @@index([billId])
+  @@map("bill_payment_allocations")
+}
+
+// -----------------------------------------------------------------------------
+// ACCOUNTS RECEIVABLE ADJUSTMENTS
+// -----------------------------------------------------------------------------
+
+/// Non-cash changes to what a parent owes. Posted to the GL in the same transaction.
+model ArAdjustment {
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  number         String           @unique @db.VarChar(40) // CN/… WO/… CRA/… CRF/…
+  branchId       String           @map("branch_id") @db.Uuid
+  guardianId     String           @map("guardian_id") @db.Uuid
+  invoiceId      String?          @map("invoice_id") @db.Uuid // NULL only for CREDIT_REFUND
+  kind           ArAdjustmentKind
+  adjustmentDate DateTime         @map("adjustment_date") @db.Date
+  amount         Decimal          @db.Decimal(18, 2)
+  reason         String
+  cashAccountId  String?          @map("cash_account_id") @db.Uuid // CREDIT_REFUND: paid from
+  status         FinanceDocStatus @default(POSTED)
+  createdById    String           @map("created_by_id") @db.Uuid
+  voidedAt       DateTime?        @map("voided_at") @db.Timestamptz(6)
+  voidReason     String?          @map("void_reason")
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branch         Branch         @relation(fields: [branchId], references: [id])
+  guardian       Guardian       @relation(fields: [guardianId], references: [id])
+  invoice        Invoice?       @relation(fields: [invoiceId], references: [id])
+  cashAccount    Account?       @relation(fields: [cashAccountId], references: [id])
+  createdBy      Profile        @relation(fields: [createdById], references: [id])
+  journalEntries JournalEntry[]
+
+  @@index([guardianId, adjustmentDate])
+  @@index([invoiceId])
+  @@index([branchId, adjustmentDate])
+  @@map("ar_adjustments")
+}
+
+// -----------------------------------------------------------------------------
+// CASH MANAGEMENT
+// -----------------------------------------------------------------------------
+
+/// Register of cash / bank accounts. Each is one postable GL account (cash-equivalent).
+model CashAccount {
+  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  accountId     String          @unique @map("account_id") @db.Uuid
+  branchId      String?         @map("branch_id") @db.Uuid // NULL = used by every branch
+  kind          CashAccountKind
+  bankName      String?         @map("bank_name")
+  accountNumber String?         @map("account_number") @db.VarChar(40)
+  accountHolder String?         @map("account_holder")
+  isActive      Boolean         @default(true) @map("is_active")
+  createdAt     DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  account    Account         @relation(fields: [accountId], references: [id])
+  branch     Branch?         @relation(fields: [branchId], references: [id])
+  statements BankStatement[]
+
+  @@map("cash_accounts")
+}
+
+/// Money moved between two cash/bank accounts of one branch (incl. petty-cash top-ups).
+model CashTransfer {
+  id            String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  number        String           @unique @db.VarChar(40) // TRF/BDG/202611/0001
+  branchId      String           @map("branch_id") @db.Uuid
+  transferDate  DateTime         @map("transfer_date") @db.Date
+  fromAccountId String           @map("from_account_id") @db.Uuid
+  toAccountId   String           @map("to_account_id") @db.Uuid
+  amount        Decimal          @db.Decimal(18, 2) // received by the destination
+  feeAmount     Decimal          @default(0) @map("fee_amount") @db.Decimal(18, 2) // bank charge, paid by the source
+  reference     String?          @db.VarChar(100)
+  notes         String?
+  status        FinanceDocStatus @default(POSTED)
+  createdById   String           @map("created_by_id") @db.Uuid
+  voidedAt      DateTime?        @map("voided_at") @db.Timestamptz(6)
+  voidReason    String?          @map("void_reason")
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branch         Branch         @relation(fields: [branchId], references: [id])
+  fromAccount    Account        @relation("TransferFrom", fields: [fromAccountId], references: [id])
+  toAccount      Account        @relation("TransferTo", fields: [toAccountId], references: [id])
+  createdBy      Profile        @relation(fields: [createdById], references: [id])
+  journalEntries JournalEntry[]
+
+  @@index([branchId, transferDate])
+  @@map("cash_transfers")
+}
+
+/// An imported bank statement for one cash account and branch, reconciled against the GL.
+model BankStatement {
+  id             String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  cashAccountId  String              @map("cash_account_id") @db.Uuid
+  branchId       String              @map("branch_id") @db.Uuid
+  periodStart    DateTime            @map("period_start") @db.Date
+  periodEnd      DateTime            @map("period_end") @db.Date
+  openingBalance Decimal             @map("opening_balance") @db.Decimal(18, 2)
+  closingBalance Decimal             @map("closing_balance") @db.Decimal(18, 2)
+  status         BankStatementStatus @default(OPEN)
+  importedById   String              @map("imported_by_id") @db.Uuid
+  reconciledAt   DateTime?           @map("reconciled_at") @db.Timestamptz(6)
+  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  cashAccount CashAccount         @relation(fields: [cashAccountId], references: [id])
+  branch      Branch              @relation(fields: [branchId], references: [id])
+  importedBy  Profile             @relation(fields: [importedById], references: [id])
+  lines       BankStatementLine[]
+
+  @@index([cashAccountId, periodEnd])
+  @@map("bank_statements")
+}
+
+/// amount: + money in, − money out. Matched to exactly one GL line on the bank account.
+model BankStatementLine {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  statementId   String    @map("statement_id") @db.Uuid
+  lineNo        Int       @map("line_no")
+  txnDate       DateTime  @map("txn_date") @db.Date
+  description   String
+  reference     String?   @db.VarChar(100)
+  amount        Decimal   @db.Decimal(18, 2)
+  journalLineId String?   @unique @map("journal_line_id") @db.Uuid
+  matchedAt     DateTime? @map("matched_at") @db.Timestamptz(6)
+  matchedById   String?   @map("matched_by_id") @db.Uuid
+
+  statement      BankStatement  @relation(fields: [statementId], references: [id], onDelete: Cascade)
+  journalLine    JournalLine?   @relation(fields: [journalLineId], references: [id])
+  matchedBy      Profile?       @relation(fields: [matchedById], references: [id], onDelete: SetNull)
+  journalEntries JournalEntry[]
+
+  @@unique([statementId, lineNo])
+  @@map("bank_statement_lines")
+}
+
+// -----------------------------------------------------------------------------
+// SCHOOLS — B2B EXTRACURRICULAR PROGRAMMES
+// Lead (deal) → robotics demo → contract → on-site class (ClassBatch) → invoices → payments.
+// -----------------------------------------------------------------------------
+
+model School {
+  id                String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  branchId          String      @map("branch_id") @db.Uuid // the RACER branch that serves it
+  code              String      @unique @db.VarChar(20) // SCH-DPK-0001
+  name              String
+  level             SchoolLevel @default(SD)
+  address           String?
+  city              String?
+  phone             String?     @db.VarChar(20)
+  email             String?
+  npwp              String?     @db.VarChar(30)
+  studentPopulation Int?        @map("student_population")
+  ownerId           String?     @map("owner_id") @db.Uuid // account manager
+  /// On-site "room" used for class sessions at the school (created on first contract).
+  roomId            String?     @unique @map("room_id") @db.Uuid
+  notes             String?
+  isActive          Boolean     @default(true) @map("is_active")
+  createdAt         DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch     Branch           @relation(fields: [branchId], references: [id])
+  owner      Profile?         @relation("SchoolOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  room       Room?            @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  contacts   SchoolContact[]
+  deals      SchoolDeal[]
+  activities SchoolActivity[]
+  demos      SchoolDemo[]
+  contracts  SchoolContract[]
+  invoices   SchoolInvoice[]
+  payments   SchoolPayment[]
+  students   Student[]
+
+  @@index([branchId, isActive])
+  @@index([name])
+  @@map("schools")
+}
+
+model SchoolContact {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId  String   @map("school_id") @db.Uuid
+  fullName  String   @map("full_name")
+  position  String? // Kepala Sekolah, Wakasek Kesiswaan, Bendahara…
+  phone     String?  @db.VarChar(20)
+  email     String?
+  isPrimary Boolean  @default(false) @map("is_primary")
+  isBilling Boolean  @default(false) @map("is_billing")
+  notes     String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId])
+  @@map("school_contacts")
+}
+
+/// One sales opportunity (a new programme or a renewal) moving through the pipeline.
+model SchoolDeal {
+  id                String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId          String          @map("school_id") @db.Uuid
+  title             String
+  stage             SchoolDealStage @default(NEW)
+  courseId          String?         @map("course_id") @db.Uuid
+  expectedStudents  Int?            @map("expected_students")
+  expectedValue     Decimal         @default(0) @map("expected_value") @db.Decimal(18, 2) // per contract term
+  expectedStartDate DateTime?       @map("expected_start_date") @db.Date
+  ownerId           String?         @map("owner_id") @db.Uuid
+  nextStep          String?         @map("next_step")
+  nextFollowUpOn    DateTime?       @map("next_follow_up_on") @db.Date
+  lostReason        String?         @map("lost_reason")
+  stageChangedAt    DateTime        @default(now()) @map("stage_changed_at") @db.Timestamptz(6)
+  wonAt             DateTime?       @map("won_at") @db.Timestamptz(6)
+  lostAt            DateTime?       @map("lost_at") @db.Timestamptz(6)
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  school     School           @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  course     Course?          @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  owner      Profile?         @relation("SchoolDealOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  activities SchoolActivity[]
+  demos      SchoolDemo[]
+  contracts  SchoolContract[]
+
+  @@index([schoolId])
+  @@index([stage, nextFollowUpOn])
+  @@map("school_deals")
+}
+
+model SchoolActivity {
+  id         String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId   String             @map("school_id") @db.Uuid
+  dealId     String?            @map("deal_id") @db.Uuid
+  type       SchoolActivityType
+  summary    String
+  occurredAt DateTime           @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  actorId    String?            @map("actor_id") @db.Uuid
+
+  school School      @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  deal   SchoolDeal? @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  actor  Profile?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([schoolId, occurredAt(sort: Desc)])
+  @@map("school_activities")
+}
+
+/// A robotics demo / trial class run at the school to win the programme.
+model SchoolDemo {
+  id                   String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId             String             @map("school_id") @db.Uuid
+  dealId               String?            @map("deal_id") @db.Uuid
+  branchId             String             @map("branch_id") @db.Uuid
+  scheduledAt          DateTime           @map("scheduled_at") @db.Timestamptz(6)
+  durationMinutes      Int                @default(90) @map("duration_minutes") @db.SmallInt
+  teacherId            String?            @map("teacher_id") @db.Uuid
+  location             String? // Aula, Lab Komputer…
+  audience             String? // Kelas 4–6, guru, orang tua
+  expectedParticipants Int?               @map("expected_participants")
+  actualParticipants   Int?               @map("actual_participants")
+  kitsNote             String?            @map("kits_note")
+  status               SchoolDemoStatus   @default(SCHEDULED)
+  outcome              SchoolDemoOutcome?
+  feedback             String?
+  createdAt            DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  school  School          @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  deal    SchoolDeal?     @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  branch  Branch          @relation(fields: [branchId], references: [id])
+  teacher TeacherProfile? @relation(fields: [teacherId], references: [id], onDelete: SetNull)
+
+  @@index([branchId, scheduledAt])
+  @@index([schoolId])
+  @@map("school_demos")
+}
+
+model SchoolContract {
+  id                String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  number            String               @unique @db.VarChar(40) // SCT/DPK/202611/0001
+  schoolId          String               @map("school_id") @db.Uuid
+  branchId          String               @map("branch_id") @db.Uuid
+  dealId            String?              @map("deal_id") @db.Uuid
+  courseId          String               @map("course_id") @db.Uuid
+  teacherId         String               @map("teacher_id") @db.Uuid // primary instructor
+  title             String
+  academicYear      String               @map("academic_year") @db.VarChar(20) // 2026/2027
+  termLabel         String?              @map("term_label") // Semester Ganjil
+  startDate         DateTime             @map("start_date") @db.Date
+  endDate           DateTime             @map("end_date") @db.Date
+  pricingModel      SchoolPricingModel   @map("pricing_model")
+  /// PER_STUDENT_MONTHLY: billed monthly for max(active roster, minimum).
+  pricePerStudent   Decimal              @default(0) @map("price_per_student") @db.Decimal(18, 2)
+  minBilledStudents Int                  @default(0) @map("min_billed_students")
+  /// FLAT_PER_TERM: fixed fee for the whole term, billed in instalments.
+  flatFee           Decimal              @default(0) @map("flat_fee") @db.Decimal(18, 2)
+  installments      Int                  @default(1) @db.SmallInt
+  taxPercent        Decimal              @default(0) @map("tax_percent") @db.Decimal(5, 2) // PPN, if charged
+  paymentTermDays   Int                  @default(14) @map("payment_term_days") @db.SmallInt
+  maxStudents       Int                  @default(30) @map("max_students")
+  plannedSessions   Int?                 @map("planned_sessions")
+  /// [{ dayOfWeek: 0-6, startTime: "HH:MM", endTime: "HH:MM" }] — becomes class schedules on activation.
+  weeklySchedule    Json                 @map("weekly_schedule")
+  location          String? // where at the school
+  notes             String?
+  status            SchoolContractStatus @default(DRAFT)
+  sentAt            DateTime?            @map("sent_at") @db.Timestamptz(6)
+  signedAt          DateTime?            @map("signed_at") @db.Date
+  signedByName      String?              @map("signed_by_name")
+  activatedAt       DateTime?            @map("activated_at") @db.Timestamptz(6)
+  endedAt           DateTime?            @map("ended_at") @db.Timestamptz(6)
+  endReason         String?              @map("end_reason")
+  createdById       String?              @map("created_by_id") @db.Uuid
+  createdAt         DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  school    School          @relation(fields: [schoolId], references: [id])
+  branch    Branch          @relation(fields: [branchId], references: [id])
+  deal      SchoolDeal?     @relation(fields: [dealId], references: [id], onDelete: SetNull)
+  course    Course          @relation(fields: [courseId], references: [id])
+  createdBy Profile?        @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  batch     ClassBatch?
+  invoices  SchoolInvoice[]
+
+  @@index([branchId, status])
+  @@index([schoolId])
+  @@index([status, endDate])
+  @@map("school_contracts")
+}
+
+model SchoolInvoice {
+  id          String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  number      String              @unique @db.VarChar(40) // SINV/DPK/202611/0001
+  schoolId    String              @map("school_id") @db.Uuid
+  contractId  String?             @map("contract_id") @db.Uuid
+  branchId    String              @map("branch_id") @db.Uuid
+  /// Billing period key within the contract ("2026-11" monthly, "I2" instalment) — one invoice each.
+  periodKey   String?             @map("period_key") @db.VarChar(10)
+  periodStart DateTime?           @map("period_start") @db.Date
+  periodEnd   DateTime?           @map("period_end") @db.Date
+  issueDate   DateTime            @map("issue_date") @db.Date
+  dueDate     DateTime            @map("due_date") @db.Date
+  description String
+  subtotal    Decimal             @db.Decimal(18, 2)
+  taxAmount   Decimal             @default(0) @map("tax_amount") @db.Decimal(18, 2)
+  total       Decimal             @db.Decimal(18, 2)
+  /// Settled so far: cash received + tax withheld by the school (PPh 23).
+  amountPaid  Decimal             @default(0) @map("amount_paid") @db.Decimal(18, 2)
+  status      SchoolInvoiceStatus @default(OPEN)
+  notes       String?
+  voidedAt    DateTime?           @map("voided_at") @db.Timestamptz(6)
+  voidReason  String?             @map("void_reason")
+  createdById String?             @map("created_by_id") @db.Uuid // NULL = generated by the system
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  school         School              @relation(fields: [schoolId], references: [id])
+  contract       SchoolContract?     @relation(fields: [contractId], references: [id])
+  branch         Branch              @relation(fields: [branchId], references: [id])
+  createdBy      Profile?            @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  lines          SchoolInvoiceLine[]
+  payments       SchoolPayment[]
+  journalEntries JournalEntry[]
+
+  @@unique([contractId, periodKey])
+  @@index([branchId, status, dueDate])
+  @@index([schoolId])
+  @@map("school_invoices")
+}
+
+model SchoolInvoiceLine {
+  id          String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  invoiceId   String  @map("invoice_id") @db.Uuid
+  description String
+  quantity    Int     @default(1)
+  unitPrice   Decimal @map("unit_price") @db.Decimal(18, 2)
+  amount      Decimal @db.Decimal(18, 2)
+  sortOrder   Int     @default(0) @map("sort_order") @db.SmallInt
+
+  invoice SchoolInvoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId])
+  @@map("school_invoice_lines")
+}
+
+model SchoolPayment {
+  id                String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  number            String           @unique @db.VarChar(40) // SRC/DPK/202611/0001
+  schoolId          String           @map("school_id") @db.Uuid
+  invoiceId         String           @map("invoice_id") @db.Uuid
+  branchId          String           @map("branch_id") @db.Uuid
+  paymentDate       DateTime         @map("payment_date") @db.Date
+  amount            Decimal          @db.Decimal(18, 2) // cash received
+  withholdingAmount Decimal          @default(0) @map("withholding_amount") @db.Decimal(18, 2) // PPh 23 withheld
+  depositAccountId  String           @map("deposit_account_id") @db.Uuid
+  reference         String?          @db.VarChar(100)
+  notes             String?
+  status            FinanceDocStatus @default(POSTED)
+  voidedAt          DateTime?        @map("voided_at") @db.Timestamptz(6)
+  voidReason        String?          @map("void_reason")
+  createdById       String?          @map("created_by_id") @db.Uuid
+  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  school         School         @relation(fields: [schoolId], references: [id])
+  invoice        SchoolInvoice  @relation(fields: [invoiceId], references: [id])
+  branch         Branch         @relation(fields: [branchId], references: [id])
+  depositAccount Account        @relation(fields: [depositAccountId], references: [id])
+  createdBy      Profile?       @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  journalEntries JournalEntry[]
+
+  @@index([branchId, paymentDate])
+  @@index([invoiceId])
+  @@map("school_payments")
+}
+
+// -----------------------------------------------------------------------------
+// NOTIFICATIONS (transactional outbox) & AUDIT
+// -----------------------------------------------------------------------------
+
+model NotificationTemplate {
+  id                   String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  event                NotificationEvent
+  channel              NotificationChannel
+  locale               String              @default("id") @db.VarChar(5)
+  subject              String? // email only
+  body                 String // Handlebars-style {{childName}}, {{trialTime}}, {{payUrl}}
+  providerTemplateName String?             @map("provider_template_name") // pre-approved WhatsApp template
+  isActive             Boolean             @default(true) @map("is_active")
+  updatedAt            DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([event, channel, locale])
+  @@map("notification_templates")
+}
+
+model NotificationJob {
+  id                String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  branchId          String?             @map("branch_id") @db.Uuid
+  event             NotificationEvent
+  channel           NotificationChannel
+  recipient         String // phone (E.164) or email
+  payload           Json // template variables
+  dedupeKey         String              @unique @map("dedupe_key") // e.g. trial:{bookingId}:H24
+  entityType        String?             @map("entity_type") // TrialBooking, Invoice…
+  entityId          String?             @map("entity_id") @db.Uuid
+  scheduledAt       DateTime            @map("scheduled_at") @db.Timestamptz(6)
+  status            NotificationStatus  @default(QUEUED)
+  attempts          Int                 @default(0) @db.SmallInt
+  maxAttempts       Int                 @default(5) @map("max_attempts") @db.SmallInt
+  lockedAt          DateTime?           @map("locked_at") @db.Timestamptz(6)
+  lastError         String?             @map("last_error")
+  providerMessageId String?             @map("provider_message_id")
+  sentAt            DateTime?           @map("sent_at") @db.Timestamptz(6)
+  createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branch Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
+
+  @@index([status, scheduledAt])
+  @@index([entityType, entityId])
+  @@map("notification_jobs")
+}
+
+/// Two-way WhatsApp log behind the staff Inbox. Inbound rows are synced from WA Engine
+/// (externalId = WA Engine message id); outbound rows are written when we send.
+/// branchId / guardianId / studentId / leadId come from matching contactPhone; an
+/// unknown number has no branch and is visible to every branch manager.
+model WhatsAppMessage {
+  id                 String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  branchId           String?           @map("branch_id") @db.Uuid
+  direction          WhatsAppDirection
+  source             WhatsAppSource
+  contactPhone       String            @map("contact_phone") @db.VarChar(20) // E.164 of the parent / student
+  contactName        String?           @map("contact_name") // WhatsApp display name (inbound)
+  body               String
+  externalId         String?           @unique @map("external_id") // WA Engine id (inbound) / provider id (outbound)
+  status             String?           @db.VarChar(30) // received | queued | sending | sent | failed | logged
+  errorMessage       String?           @map("error_message") // provider's reason for a failed send
+  guardianId         String?           @map("guardian_id") @db.Uuid
+  studentId          String?           @map("student_id") @db.Uuid
+  leadId             String?           @map("lead_id") @db.Uuid
+  sentById           String?           @map("sent_by_id") @db.Uuid
+  notificationJobId  String?           @unique @map("notification_job_id") @db.Uuid
+  agentRunId         String?           @map("agent_run_id") @db.Uuid
+  /// Original "lid:…" id when the chat was merged into a phone number (WaContactLink).
+  waChatId           String?           @map("wa_chat_id") @db.VarChar(20)
+  readAt            DateTime?         @map("read_at") @db.Timestamptz(6)
+  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  agentRun WaAgentRun? @relation(fields: [agentRunId], references: [id], onDelete: SetNull)
+  branch   Branch?   @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  guardian Guardian? @relation(fields: [guardianId], references: [id], onDelete: SetNull)
+  student  Student?  @relation(fields: [studentId], references: [id], onDelete: SetNull)
+  lead     Lead?     @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  sentBy   Profile?  @relation(fields: [sentById], references: [id], onDelete: SetNull)
+
+  @@index([contactPhone, createdAt(sort: Desc)])
+  @@index([branchId, createdAt(sort: Desc)])
+  @@index([guardianId])
+  @@map("whatsapp_messages")
+}
+
+/// Hidden WhatsApp id ("lid:…") → the customer's real number, so one customer is one chat.
+model WaContactLink {
+  chatId     String   @id @map("chat_id") @db.VarChar(20)
+  phone      String?  @db.VarChar(20) // E.164; NULL = staff split it, never link automatically
+  source     String   @db.VarChar(20) // staff | auto_number | auto_name
+  linkedById String?  @map("linked_by_id") @db.Uuid
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("wa_contact_links")
+}
+
+/// One pass of the WhatsApp AI agent over a chat: Supervisor triage → specialist
+/// (sales / admin / cs / crm) draft → Supervisor review → sent, or waiting for staff.
+model WaAgentRun {
+  id                 String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  branchId           String?          @map("branch_id") @db.Uuid
+  contactPhone       String           @map("contact_phone") @db.VarChar(20)
+  /// created_at of the newest inbound message this run answered.
+  triggerAt          DateTime         @map("trigger_at") @db.Timestamptz(6)
+  role               String?          @db.VarChar(20) // sales | admin | cs | crm
+  status             WaAgentRunStatus
+  triage             Json? // Supervisor's routing decision
+  draftBody          String?          @map("draft_body")
+  supervisorDecision String?          @map("supervisor_decision") @db.VarChar(20) // auto | approval | escalate | no_reply
+  supervisorReason   String?          @map("supervisor_reason")
+  riskLevel          String?          @map("risk_level") @db.VarChar(10) // low | medium | high
+  /// Actions that wait for the reply to be sent (e.g. a trial booking).
+  pendingActions     Json?            @map("pending_actions")
+  /// What the agent did and saw: tool calls with short results.
+  actionLog          Json?            @map("action_log")
+  error              String?
+  inputTokens        Int              @default(0) @map("input_tokens")
+  outputTokens       Int              @default(0) @map("output_tokens")
+  decidedById        String?          @map("decided_by_id") @db.Uuid
+  decidedAt          DateTime?        @map("decided_at") @db.Timestamptz(6)
+  createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branch   Branch?           @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  decidedBy Profile?         @relation(fields: [decidedById], references: [id], onDelete: SetNull)
+  messages WhatsAppMessage[]
+
+  @@index([contactPhone, createdAt(sort: Desc)])
+  @@index([status, createdAt(sort: Desc)])
+  @@map("wa_agent_runs")
+}
+
+/// FAQ / policies the WhatsApp agent may quote. branchId NULL = every branch.
+model WaKnowledge {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  branchId  String?  @map("branch_id") @db.Uuid
+  title     String
+  content   String
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch Branch? @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@map("wa_knowledge")
+}
+
+/// Single row (id = 1): switches for the WhatsApp agent.
+model WaAgentSettings {
+  id                Int      @id @default(1) @db.SmallInt
+  /// Agent drafts replies for new inbound messages.
+  enabled           Boolean  @default(false)
+  /// Replies the Supervisor marks safe are sent without staff approval.
+  autopilot         Boolean  @default(false)
+  /// Extra house rules added to every agent's instructions.
+  extraInstructions String?  @map("extra_instructions")
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("wa_agent_settings")
+}
+
+model AuditLog {
+  id         BigInt   @id @default(autoincrement())
+  actorId    String?  @map("actor_id") @db.Uuid
+  branchId   String?  @map("branch_id") @db.Uuid
+  action     String // invoice.void, journal.post, role.grant…
+  entityType String   @map("entity_type")
+  entityId   String?  @map("entity_id")
+  before     Json?
+  after      Json?
+  ipAddress  String?  @map("ip_address") @db.Inet
+  userAgent  String?  @map("user_agent")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  actor  Profile? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  branch Branch?  @relation(fields: [branchId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId])
+  @@index([actorId, createdAt])
+  @@map("audit_logs")
+}

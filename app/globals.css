@@ -1,0 +1,119 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-brand-orange: var(--brand-orange);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+/* RACER brand: logo blue primary with racing orange accents on cool blue-tinted neutrals. */
+:root {
+  --radius: 0.625rem;
+  --background: oklch(0.985 0.006 255);
+  --foreground: oklch(0.2 0.03 260);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.2 0.03 260);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.2 0.03 260);
+  --primary: oklch(0.47 0.19 262);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.95 0.02 255);
+  --secondary-foreground: oklch(0.3 0.1 262);
+  --muted: oklch(0.96 0.01 255);
+  --muted-foreground: oklch(0.5 0.025 260);
+  --accent: oklch(0.95 0.045 60);
+  --accent-foreground: oklch(0.45 0.15 45);
+  --brand-orange: oklch(0.68 0.19 45);
+  --destructive: oklch(0.58 0.22 27);
+  --success: oklch(0.58 0.14 155);
+  --warning: oklch(0.72 0.15 75);
+  --info: oklch(0.58 0.14 245);
+  --border: oklch(0.9 0.015 255);
+  --input: oklch(0.88 0.015 255);
+  --ring: oklch(0.55 0.19 262);
+}
+
+.dark {
+  --background: oklch(0.17 0.015 260);
+  --foreground: oklch(0.96 0.005 260);
+  --card: oklch(0.21 0.018 260);
+  --card-foreground: oklch(0.96 0.005 260);
+  --popover: oklch(0.21 0.018 260);
+  --popover-foreground: oklch(0.96 0.005 260);
+  --primary: oklch(0.66 0.16 258);
+  --primary-foreground: oklch(0.15 0.02 260);
+  --secondary: oklch(0.27 0.03 260);
+  --secondary-foreground: oklch(0.96 0.005 260);
+  --muted: oklch(0.27 0.025 260);
+  --muted-foreground: oklch(0.7 0.02 260);
+  --accent: oklch(0.32 0.07 50);
+  --accent-foreground: oklch(0.93 0.06 60);
+  --brand-orange: oklch(0.74 0.17 50);
+  --destructive: oklch(0.65 0.2 25);
+  --success: oklch(0.68 0.14 155);
+  --warning: oklch(0.78 0.14 75);
+  --info: oklch(0.68 0.13 245);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.66 0.16 258);
+}
+
+/* Chart tokens — reference data-viz palette (validated slot order; first two slots used). */
+.viz-root {
+  --viz-surface: #fcfcfb;
+  --viz-text-primary: #0b0b0b;
+  --viz-text-secondary: #52514e;
+  --viz-text-muted: #898781;
+  --viz-grid: #e1e0d9;
+  --viz-axis: #c3c2b7;
+  --viz-series-1: #2a78d6; /* blue */
+  --viz-series-2: #eb6834; /* orange */
+}
+.dark .viz-root {
+  --viz-surface: #1a1a19;
+  --viz-text-primary: #f0efec;
+  --viz-text-secondary: #c3c2b7;
+  --viz-text-muted: #898781;
+  --viz-grid: #2c2c2a;
+  --viz-axis: #383835;
+  --viz-series-1: #3987e5;
+  --viz-series-2: #d95926;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+}

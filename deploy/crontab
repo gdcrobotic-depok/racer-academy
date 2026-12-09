@@ -1,0 +1,8 @@
+# Same schedule as vercel.json (server clock is UTC). Install: crontab deploy/crontab
+*/5 * * * *  /var/www/racer/deploy/cron.sh dispatch-notifications
+*/2 * * * *  /var/www/racer/deploy/cron.sh sync-whatsapp
+1-59/2 * * * * /var/www/racer/deploy/cron.sh whatsapp-agent
+*/15 * * * * /var/www/racer/deploy/cron.sh ledger
+*/30 * * * * /var/www/racer/deploy/cron.sh sync-payments
+0 18 * * *   /var/www/racer/deploy/cron.sh generate-sessions
+0 23 * * *   /var/www/racer/deploy/cron.sh billing

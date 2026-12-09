@@ -1,0 +1,10 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "server",
+      "url": "http://52.221.216.101",
+      "port": 80
+    }
+  ]
+}

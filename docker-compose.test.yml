@@ -1,0 +1,19 @@
+# Disposable Postgres for integration tests: docker compose -f docker-compose.test.yml up -d
+services:
+  postgres-test:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: racer_test
+    ports:
+      - "54329:5432"
+    # RAM-backed and non-durable: fast, and nothing survives a restart (by design).
+    tmpfs:
+      - /var/lib/postgresql/data
+    command: ["postgres", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off", "-c", "max_connections=200"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d racer_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
