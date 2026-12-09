@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma, type Db } from "@/lib/db/prisma";
-import { autoLinkChats, resolveChatIds } from "./contact-link.service";
+import { autoLinkChats, linkReportedNumbers, resolveChatIds } from "./contact-link.service";
+import { numbersForHiddenIds } from "./contact-match";
 import { listWaEngineMessages } from "./wa-engine";
 import { isLidContact, isPermanentSendError } from "./wa-engine-protocol";
 
@@ -64,16 +65,22 @@ export async function linkContact(db: Db, contactId: string, match: ContactMatch
  */
 export async function syncInboundWhatsApp(opts: { limit?: number } = {}) {
   const messages = await listWaEngineMessages({ direction: "incoming", limit: opts.limit ?? 100 });
-  if (messages.length === 0) return { fetched: 0, stored: 0 };
+  if (messages.length === 0) return { fetched: 0, stored: 0, linkedByNumber: 0 };
 
-  const known = new Set(
-    (
-      await prisma.whatsAppMessage.findMany({
-        where: { externalId: { in: messages.map((m) => `wae-in-${m.externalId}`) } },
-        select: { externalId: true },
-      })
-    ).map((r) => r.externalId),
-  );
+  const knownRows = await prisma.whatsAppMessage.findMany({
+    where: { externalId: { in: messages.map((m) => `wae-in-${m.externalId}`) } },
+    select: { externalId: true, contactPhone: true, waChatId: true },
+  });
+  const known = new Set(knownRows.map((r) => r.externalId));
+
+  // Messages we stored under a hidden id that WA Engine now reports under a real number.
+  const storedIds = new Map(knownRows.map((r) => [r.externalId, r.waChatId ?? r.contactPhone]));
+  const linkedByNumber = await linkReportedNumbers(
+    numbersForHiddenIds(messages.map((m) => ({ storedId: storedIds.get(`wae-in-${m.externalId}`) ?? null, reported: m.contactPhone }))),
+  ).catch((error) => {
+    console.error("[whatsapp] linking reported numbers failed", error);
+    return 0;
+  });
 
   const fresh = messages.filter((m) => m.direction === "incoming" && !known.has(`wae-in-${m.externalId}`));
   const matches = new Map<string, ContactMatch>();
@@ -111,7 +118,7 @@ export async function syncInboundWhatsApp(opts: { limit?: number } = {}) {
     });
   }
 
-  return { fetched: messages.length, stored: result.count };
+  return { fetched: messages.length, stored: result.count, linkedByNumber };
 }
 
 /**

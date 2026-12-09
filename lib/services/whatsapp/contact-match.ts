@@ -30,3 +30,19 @@ export function uniqueNameMatch(name: string, people: { name: string; phone: str
   const phones = new Set(people.filter((p) => normalizeName(p.name) === wanted).map((p) => p.phone));
   return phones.size === 1 ? [...phones][0] : null;
 }
+
+/**
+ * WA Engine sometimes reports a message under the sender's hidden id and later (or for
+ * their next message) under their real number. Pairs each hidden id we stored with the
+ * number WA Engine now reports for the same message; a hidden id that maps to more
+ * than one number is left alone.
+ */
+export function numbersForHiddenIds(pairs: { storedId: string | null; reported: string }[]): Map<string, string> {
+  const seen = new Map<string, Set<string>>();
+  for (const { storedId, reported } of pairs) {
+    if (!storedId?.startsWith("lid:") || reported.startsWith("lid:")) continue;
+    if (!seen.has(storedId)) seen.set(storedId, new Set());
+    seen.get(storedId)!.add(reported);
+  }
+  return new Map([...seen].filter(([, phones]) => phones.size === 1).map(([id, phones]) => [id, [...phones][0]]));
+}

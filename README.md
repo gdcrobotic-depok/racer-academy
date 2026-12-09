@@ -249,9 +249,11 @@ template approval is needed.
   are missed, so keep the cron frequent.
 - **Hidden numbers:** WhatsApp often gives a LID (a 14–15 digit id) instead of the sender's number.
   Those chats are stored as `lid:<digits>` until `wa_contact_links` ties them to a phone; then all
-  messages live in the phone's chat. The sync links automatically only when WhatsApp shows the number
-  as the name, or the name is the full name of exactly one parent/lead we messaged in the 7 days
-  before. Otherwise staff link it from the chat (**Gabungkan**; **Pisahkan** undoes it).
+  messages live in the phone's chat. The sync links automatically when WA Engine reports the real
+  number for a message we stored under a hidden id (only its latest 100 incoming messages are
+  readable), when WhatsApp shows the number as the name, or when the name is the full name of exactly
+  one parent/lead we messaged in the 7 days before. Otherwise staff link it from the chat
+  (**Gabungkan**; **Pisahkan** undoes it, and a split chat is never linked automatically again).
 
 ### WhatsApp AI agent (Sales / Admin / CS / CRM + Supervisor)
 

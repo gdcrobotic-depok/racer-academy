@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeName, phoneFromName, uniqueNameMatch } from "@/lib/services/whatsapp/contact-match";
+import { normalizeName, numbersForHiddenIds, phoneFromName, uniqueNameMatch } from "@/lib/services/whatsapp/contact-match";
 import { contactIdFromWaEngine } from "@/lib/services/whatsapp/wa-engine-protocol";
 
 describe("hidden WhatsApp ids", () => {
@@ -30,5 +30,19 @@ describe("hidden WhatsApp ids", () => {
     expect(uniqueNameMatch("Khoirun Nisa", people)).toBeNull(); // two families
     expect(uniqueNameMatch("Erna", people)).toBeNull(); // one word
     expect(uniqueNameMatch(".", people)).toBeNull();
+  });
+});
+
+describe("numbers reported by WA Engine", () => {
+  it("pairs a hidden id with the one number reported for its messages", () => {
+    const map = numbersForHiddenIds([
+      { storedId: "lid:191834831724577", reported: "+6281584782888" },
+      { storedId: "lid:191834831724577", reported: "lid:191834831724577" }, // older row, still hidden
+      { storedId: "lid:184361672560731", reported: "+6281510112420" },
+      { storedId: "lid:184361672560731", reported: "+6281200000000" }, // conflicting: skip
+      { storedId: "+6281111021021", reported: "+6281111021021" }, // already a phone
+      { storedId: null, reported: "+6281342910543" },
+    ]);
+    expect([...map]).toEqual([["lid:191834831724577", "+6281584782888"]]);
   });
 });

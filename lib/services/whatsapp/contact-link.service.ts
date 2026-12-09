@@ -11,7 +11,7 @@ import { isLidContact, LID_PREFIX } from "./wa-engine-protocol";
  * Service connection: callers check permissions first.
  */
 
-type LinkSource = "staff" | "auto_number" | "auto_name";
+type LinkSource = "staff" | "auto_number" | "auto_name" | "wa_engine";
 
 /** Where each chat id should be stored: the linked phone, else the id itself. */
 export async function resolveChatIds(ids: string[]): Promise<Map<string, string>> {
@@ -157,4 +157,26 @@ export async function suggestLinks(tx: Db, chatId: string, names: (string | null
   for (const g of guardians) byPhone.set(g.phone, g.fullName);
   for (const l of leads) if (!byPhone.has(l.parentPhone)) byPhone.set(l.parentPhone, l.parentName);
   return [...byPhone].map(([phone, label]) => ({ phone, label })).slice(0, 4);
+}
+
+/**
+ * Hidden ids that WA Engine now reports under a real number (see numbersForHiddenIds).
+ * This is the provider's own mapping, so it is applied automatically, except where staff
+ * already decided otherwise (split, or linked to another number).
+ */
+export async function linkReportedNumbers(numbers: Map<string, string>): Promise<number> {
+  if (numbers.size === 0) return 0;
+  const decided = await prisma.waContactLink.findMany({ where: { chatId: { in: [...numbers.keys()] } }, select: { chatId: true, phone: true } });
+  const skip = new Set(decided.map((l) => l.chatId));
+  for (const l of decided) {
+    if (l.phone !== numbers.get(l.chatId)) console.warn(`[whatsapp] ${l.chatId}: WA Engine says ${numbers.get(l.chatId)}, kept ${l.phone ?? "split"}`);
+  }
+
+  let linked = 0;
+  for (const [chatId, phone] of numbers) {
+    if (skip.has(chatId)) continue;
+    await linkChat(chatId, phone, { source: "wa_engine", userId: null });
+    linked += 1;
+  }
+  return linked;
 }

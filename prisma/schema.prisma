@@ -2218,7 +2218,7 @@ model WhatsAppMessage {
 model WaContactLink {
   chatId     String   @id @map("chat_id") @db.VarChar(20)
   phone      String?  @db.VarChar(20) // E.164; NULL = staff split it, never link automatically
-  source     String   @db.VarChar(20) // staff | auto_number | auto_name
+  source     String   @db.VarChar(20) // staff | auto_number | auto_name | wa_engine
   linkedById String?  @map("linked_by_id") @db.Uuid
   updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
