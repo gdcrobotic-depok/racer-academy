@@ -243,7 +243,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
                               </>
                             ) : (
                               <>
-                                <UserRound className="size-3" /> {m.sentBy?.fullName ?? "Staff"} ·
+                                <UserRound className="size-3" /> {m.sentBy?.fullName ?? "Staff (di luar app)"} ·
                               </>
                             )
                           ) : null}

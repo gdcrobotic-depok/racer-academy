@@ -3,7 +3,7 @@ import { prisma, type Db } from "@/lib/db/prisma";
 import { autoLinkChats, linkReportedNumbers, resolveChatIds } from "./contact-link.service";
 import { numbersForHiddenIds } from "./contact-match";
 import { listWaEngineMessages } from "./wa-engine";
-import { isLidContact, isPermanentSendError } from "./wa-engine-protocol";
+import { isLidContact, isOwnNumber, isPermanentSendError, type WaEngineMessage } from "./wa-engine-protocol";
 
 export interface ContactMatch {
   branchId: string | null;
@@ -121,6 +121,84 @@ export async function syncInboundWhatsApp(opts: { limit?: number } = {}) {
   return { fetched: messages.length, stored: result.count, linkedByNumber };
 }
 
+/** Leaves the app time to record its own sends before the sync looks at them. */
+const OUTBOUND_IMPORT_DELAY_MS = 3 * 60_000;
+/** A message with the same text to the same chat this close to one we have is the same send. */
+const SAME_TEXT_WINDOW_MS = 48 * 3600_000;
+
+/**
+ * Messages sent through WA Engine without the app (e.g. straight from the WA Engine
+ * connector) become staff replies in the chat, so the thread is complete and the AI
+ * agent sees the chat as answered. Skipped: ids we already stored (wae-<id>), sends to
+ * our own number, and the same text to the same chat that we already logged nearby
+ * (a notification WA Engine reports twice).
+ */
+export async function importOutboundMessages(messages: WaEngineMessage[]): Promise<number> {
+  const cutoff = Date.now() - OUTBOUND_IMPORT_DELAY_MS;
+  const candidates = messages.filter(
+    (m) => m.direction === "outgoing" && m.createdAt.getTime() < cutoff && !isOwnNumber(m.contactPhone, m.senderPhone),
+  );
+  if (candidates.length === 0) return 0;
+
+  const stored = new Set(
+    (
+      await prisma.whatsAppMessage.findMany({
+        where: { externalId: { in: candidates.map((m) => `wae-${m.externalId}`) } },
+        select: { externalId: true },
+      })
+    ).map((r) => r.externalId),
+  );
+  const fresh = candidates.filter((m) => !stored.has(`wae-${m.externalId}`));
+  if (fresh.length === 0) return 0;
+
+  const chatIds = await resolveChatIds([...new Set(fresh.map((m) => m.contactPhone))]);
+  let imported = 0;
+  for (const m of fresh) {
+    const contactPhone = chatIds.get(m.contactPhone)!;
+    const sameText = await prisma.whatsAppMessage.findFirst({
+      where: {
+        contactPhone,
+        direction: "OUTBOUND",
+        body: m.body.slice(0, 4096),
+        createdAt: { gte: new Date(m.createdAt.getTime() - SAME_TEXT_WINDOW_MS), lte: new Date(m.createdAt.getTime() + SAME_TEXT_WINDOW_MS) },
+      },
+      select: { id: true },
+    });
+    if (sameText) continue;
+
+    const match = await matchContact(prisma, contactPhone);
+    const created = await prisma.whatsAppMessage.createMany({
+      data: {
+        ...match,
+        direction: "OUTBOUND",
+        source: "STAFF",
+        contactPhone,
+        waChatId: contactPhone !== m.contactPhone ? m.contactPhone : null,
+        body: m.body.slice(0, 4096),
+        externalId: `wae-${m.externalId}`,
+        status: (m.status ?? "sent").slice(0, 30),
+        errorMessage: m.errorMessage?.slice(0, 1000) ?? null,
+        createdAt: m.createdAt,
+        mediaMime: m.media?.mime ?? null,
+        mediaFilename: m.media?.filename ?? null,
+        mediaSize: m.media?.size ?? null,
+        // Our own messages are not "unread".
+        readAt: m.createdAt,
+      },
+      skipDuplicates: true,
+    });
+    if (created.count === 0) continue;
+    imported += created.count;
+
+    // Staff answered outside the app: an AI draft written before that reply is moot.
+    await prisma.waAgentRun.updateMany({
+      where: { contactPhone, status: { in: ["PENDING_APPROVAL", "ESCALATED"] }, triggerAt: { lt: m.createdAt } },
+      data: { status: "SUPERSEDED", decidedAt: new Date() },
+    });
+  }
+  return imported;
+}
+
 /**
  * WA Engine answers a send with "queued" and decides sent / failed seconds later.
  * Reads the newest outgoing messages and copies their final status onto our rows.
@@ -129,8 +207,12 @@ export async function syncInboundWhatsApp(opts: { limit?: number } = {}) {
  */
 export async function syncOutboundStatuses(opts: { limit?: number } = {}) {
   const messages = await listWaEngineMessages({ direction: "outgoing", limit: opts.limit ?? 100 });
+  const imported = await importOutboundMessages(messages).catch((error) => {
+    console.error("[whatsapp] importing outgoing messages failed", error);
+    return 0;
+  });
   const byId = new Map(messages.filter((m) => m.status).map((m) => [`wae-${m.externalId}`, m]));
-  if (byId.size === 0) return { checked: 0, updated: 0, requeued: 0, failed: 0 };
+  if (byId.size === 0) return { imported, checked: 0, updated: 0, requeued: 0, failed: 0 };
 
   // Only rows whose status may still change.
   const rows = await prisma.whatsAppMessage.findMany({
@@ -138,7 +220,7 @@ export async function syncOutboundStatuses(opts: { limit?: number } = {}) {
     select: { id: true, externalId: true, status: true, notificationJobId: true },
   });
 
-  const summary = { checked: rows.length, updated: 0, requeued: 0, failed: 0 };
+  const summary = { imported, checked: rows.length, updated: 0, requeued: 0, failed: 0 };
   for (const row of rows) {
     const msg = byId.get(row.externalId!)!;
     if (msg.status === row.status) continue;

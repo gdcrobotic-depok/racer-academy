@@ -10,6 +10,7 @@ import {
   McpProtocolError,
   parseRpcResponse,
   parseToolResult,
+  isOwnNumber,
   parseWaEngineMessages,
   sendResultFailed,
   toWaEngineNumber,
@@ -172,5 +173,17 @@ describe("send results", () => {
   it("detects a failure reported inside a successful tool call", () => {
     expect(sendResultFailed({ status: "failed", error_message: "number not on WhatsApp" })).toBe("number not on WhatsApp");
     expect(sendResultFailed({ id: 1, status: "sent" })).toBeNull();
+  });
+});
+
+describe("outgoing messages sent outside the app", () => {
+  it("reads our own number and spots sends to ourselves", () => {
+    const [msg] = parseWaEngineMessages([
+      { id: 570, direction: "outgoing", phone_number: "628151658880", sender_phone: "08151658880", body: "Tes koneksi", status: "sent", created_at: "2026-12-09T04:02:00Z" },
+    ]);
+    expect(msg.senderPhone).toBe("08151658880");
+    expect(isOwnNumber(msg.contactPhone, msg.senderPhone)).toBe(true);
+    expect(isOwnNumber("+6281222336336", "08151658880")).toBe(false);
+    expect(isOwnNumber("+6281222336336", null)).toBe(false);
   });
 });

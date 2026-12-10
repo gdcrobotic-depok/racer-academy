@@ -247,6 +247,11 @@ template approval is needed.
   manager. The parent page has a **WhatsApp chat** button.
 - WA Engine has no "since" cursor. If more than 100 messages arrive between two syncs, the older ones
   are missed, so keep the cron frequent.
+- **Messages sent outside the app:** the outbound sync also imports outgoing messages that WA Engine
+  sent without the app (e.g. straight from the WA Engine connector) as staff replies, shown as
+  "Staff (di luar app)". Skipped: ids already stored (`wae-<id>`), sends to our own number, the same
+  text to the same chat logged within 48 h, and anything newer than 3 minutes (the app records its own
+  sends first). Messages typed on the phone itself are not in WA Engine, so they cannot be imported.
 - **Hidden numbers:** WhatsApp often gives a LID (a 14–15 digit id) instead of the sender's number.
   Those chats are stored as `lid:<digits>` until `wa_contact_links` ties them to a phone; then all
   messages live in the phone's chat. The sync links automatically when WA Engine reports the real

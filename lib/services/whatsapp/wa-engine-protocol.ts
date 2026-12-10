@@ -172,6 +172,8 @@ export interface WaEngineMessage {
   /** The other party: E.164 phone or "lid:<digits>" (see contactIdFromWaEngine). */
   contactPhone: string;
   contactName: string | null;
+  /** Our own WhatsApp number as WA Engine reports it (digits), e.g. 08151658880. */
+  senderPhone: string | null;
   body: string;
   /** Lower-cased: received (in); queued → sending → sent | failed (out). */
   status: string | null;
@@ -214,6 +216,7 @@ export function parseWaEngineMessages(data: unknown): WaEngineMessage[] {
       externalId: String(row.id),
       direction,
       contactPhone,
+      senderPhone: typeof row.sender_phone === "string" && row.sender_phone ? row.sender_phone.replace(/\D/g, "") : null,
       contactName:
         direction === "incoming" && typeof row.sender_name === "string" && row.sender_name.trim() ? row.sender_name.trim() : null,
       body: typeof row.body === "string" ? row.body : "",
@@ -252,4 +255,10 @@ export function sendResultFailed(data: unknown): string | null {
     if (typeof d.error === "string" && d.error) return d.error;
   }
   return null;
+}
+
+/** True when an outgoing message went to our own number (connection tests). */
+export function isOwnNumber(contactId: string, senderPhone: string | null): boolean {
+  const own = (senderPhone ?? "").replace(/^0+/, "").replace(/^62/, "");
+  return own.length >= 8 && toWaEngineNumber(contactId).replace(/^62/, "") === own;
 }
