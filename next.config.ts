@@ -11,6 +11,9 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // The 2 GB server cannot run next build's type check (tsc ~1 GB) next to the build
+  // itself. Deploys run `tsc --noEmit` first, then build with SKIP_BUILD_TYPECHECK=1.
+  typescript: { ignoreBuildErrors: process.env.SKIP_BUILD_TYPECHECK === "1" },
   // Load these with Node resolution so the server gets jsPDF's Node build (not the browser bundle).
   serverExternalPackages: ["jspdf", "qrcode"],
   async headers() {
