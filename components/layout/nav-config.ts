@@ -18,7 +18,8 @@ export interface NavItem {
     | "finance"
     | "settings"
     | "teach"
-    | "inbox";
+    | "inbox"
+    | "registrations";
   permission: Permission;
 }
 
@@ -34,6 +35,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/classes", label: "Classes", icon: "classes", permission: "classes:manage" },
   { href: "/attendance", label: "Attendance", icon: "attendance", permission: "classes:manage" },
   { href: "/inventory/kits", label: "Kits", icon: "kits", permission: "classes:manage" },
+  { href: "/billing/registrations", label: "Registrations", icon: "registrations", permission: "billing:read" },
   { href: "/billing/invoices", label: "Billing", icon: "billing", permission: "billing:read" },
   { href: "/schools", label: "Schools", icon: "schools", permission: "schools:read" },
   { href: "/finance", label: "Finance", icon: "finance", permission: "finance:read" },

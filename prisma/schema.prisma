@@ -214,6 +214,19 @@ enum PaymentStatus {
   REFUNDED
 }
 
+enum RegistrationStatus {
+  PENDING_PAYMENT // invoice issued, nothing paid yet
+  WAITING_VERIFICATION // parent uploaded a transfer proof
+  PAID
+  CANCELLED
+}
+
+enum TransferProofStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 enum AccountType {
   ASSET
   LIABILITY
@@ -510,6 +523,7 @@ model Branch {
   waKnowledge         WaKnowledge[]
   knowledgeEntries    KnowledgeEntry[]
   auditLogs           AuditLog[]
+  registrations       Registration[]
 
   @@map("branches")
 }
@@ -564,6 +578,8 @@ model Profile {
   knowledgeEdited     KnowledgeEntry[]
   knowledgeSyncs      KnowledgeSyncRun[]
   auditLogs           AuditLog[]
+  registrationProofsReviewed RegistrationTransferProof[]
+  registrationsCancelled     Registration[]              @relation("RegistrationCancelledBy")
 
   @@map("profiles")
 }
@@ -649,6 +665,7 @@ model Guardian {
   subscriptions Subscription[]
   arAdjustments ArAdjustment[]
   whatsappMessages WhatsAppMessage[]
+  registrations Registration[]
 
   @@index([branchId, phone])
   @@map("guardians")
@@ -687,6 +704,7 @@ model Student {
   milestones      StudentMilestone[]
   invoices        Invoice[]
   convertedFrom   Lead?
+  registration    Registration?
   whatsappMessages WhatsAppMessage[]
 
   @@index([branchId, status])
@@ -1157,6 +1175,7 @@ model ClassBatch {
   sessions       ClassSession[]
   enrollments    Enrollment[]
   kitAssignments KitAssignment[]
+  registrations  Registration[]
 
   @@index([branchId, status])
   @@index([primaryTeacherId])
@@ -1227,6 +1246,7 @@ model Enrollment {
   batch        ClassBatch    @relation(fields: [batchId], references: [id])
   attendance   Attendance[]
   subscription Subscription?
+  registration Registration?
 
   @@unique([studentId, batchId])
   @@index([batchId, status])
@@ -1278,6 +1298,7 @@ model BillingPlan {
   course        Course?        @relation(fields: [courseId], references: [id], onDelete: SetNull)
   branch        Branch?        @relation(fields: [branchId], references: [id], onDelete: Cascade)
   subscriptions Subscription[]
+  registrations Registration[]
 
   @@map("billing_plans")
 }
@@ -1366,6 +1387,7 @@ model Invoice {
   payments       Payment[]
   journalEntries JournalEntry[]
   arAdjustments  ArAdjustment[]
+  registration   Registration?
 
   /// Idempotency for the recurring job: one invoice per subscription per period.
   @@unique([subscriptionId, periodStart])
@@ -1425,6 +1447,7 @@ model Payment {
   receivedBy     Profile?              @relation(fields: [receivedById], references: [id], onDelete: SetNull)
   webhookEvents  PaymentWebhookEvent[]
   journalEntries JournalEntry[]
+  transferProof  RegistrationTransferProof?
 
   @@unique([provider, externalId])
   @@index([invoiceId, status])
@@ -1448,6 +1471,94 @@ model PaymentWebhookEvent {
   @@unique([provider, eventKey])
   @@index([processedAt])
   @@map("payment_webhook_events")
+}
+
+// -----------------------------------------------------------------------------
+// PUBLIC CLASS REGISTRATION (/daftar) — the parent picks a class, then pays through
+// the gateway or uploads a bank-transfer proof that staff verify.
+// -----------------------------------------------------------------------------
+
+/// One public sign-up. Guardian, student (INACTIVE until paid), enrolment, subscription
+/// and the first invoice are created on submit, so the seat is held while the parent pays.
+model Registration {
+  id            String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  publicToken   String             @unique @default(dbgenerated("replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '')")) @map("public_token") // /daftar/[token]
+  branchId      String             @map("branch_id") @db.Uuid
+  parentName    String             @map("parent_name")
+  parentPhone   String             @map("parent_phone") @db.VarChar(20)
+  parentEmail   String?            @map("parent_email")
+  childName     String             @map("child_name")
+  childAge      Int                @map("child_age") @db.SmallInt
+  batchId       String             @map("batch_id") @db.Uuid
+  planId        String             @map("plan_id") @db.Uuid
+  guardianId    String             @map("guardian_id") @db.Uuid
+  studentId     String             @unique @map("student_id") @db.Uuid
+  enrollmentId  String             @unique @map("enrollment_id") @db.Uuid
+  invoiceId     String             @unique @map("invoice_id") @db.Uuid
+  status        RegistrationStatus @default(PENDING_PAYMENT)
+  consentAt     DateTime           @map("consent_at") @db.Timestamptz(6) // UU PDP consent
+  utmSource     String?            @map("utm_source")
+  utmMedium     String?            @map("utm_medium")
+  utmCampaign   String?            @map("utm_campaign")
+  paidAt        DateTime?          @map("paid_at") @db.Timestamptz(6)
+  cancelledAt   DateTime?          @map("cancelled_at") @db.Timestamptz(6)
+  cancelReason  String?            @map("cancel_reason")
+  cancelledById String?            @map("cancelled_by_id") @db.Uuid
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch      Branch                      @relation(fields: [branchId], references: [id])
+  batch       ClassBatch                  @relation(fields: [batchId], references: [id])
+  plan        BillingPlan                 @relation(fields: [planId], references: [id])
+  guardian    Guardian                    @relation(fields: [guardianId], references: [id])
+  student     Student                     @relation(fields: [studentId], references: [id])
+  enrollment  Enrollment                  @relation(fields: [enrollmentId], references: [id])
+  invoice     Invoice                     @relation(fields: [invoiceId], references: [id])
+  cancelledBy Profile?                    @relation("RegistrationCancelledBy", fields: [cancelledById], references: [id], onDelete: SetNull)
+  proofs      RegistrationTransferProof[]
+
+  @@index([branchId, status, createdAt(sort: Desc)])
+  @@index([parentPhone])
+  @@map("registrations")
+}
+
+/// A bank-transfer proof uploaded by the parent. The file lives on disk outside the app
+/// folder (RACER_DATA_DIR/proofs); approving it records a MANUAL payment.
+model RegistrationTransferProof {
+  id             String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  registrationId String              @map("registration_id") @db.Uuid
+  payerName      String              @map("payer_name")
+  bankName       String              @map("bank_name")
+  transferredOn  DateTime            @map("transferred_on") @db.Date
+  amount         Decimal             @db.Decimal(18, 2)
+  fileName       String              @map("file_name")
+  mimeType       String              @map("mime_type")
+  status         TransferProofStatus @default(PENDING)
+  rejectReason   String?             @map("reject_reason")
+  reviewedById   String?             @map("reviewed_by_id") @db.Uuid
+  reviewedAt     DateTime?           @map("reviewed_at") @db.Timestamptz(6)
+  paymentId      String?             @unique @map("payment_id") @db.Uuid
+  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  registration Registration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  reviewedBy   Profile?     @relation(fields: [reviewedById], references: [id], onDelete: SetNull)
+  payment      Payment?     @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+
+  @@index([registrationId, createdAt(sort: Desc)])
+  @@index([status])
+  @@map("registration_transfer_proofs")
+}
+
+/// Single row (id = 1): the bank account parents transfer to.
+model RegistrationSettings {
+  id            Int      @id @default(1) @db.SmallInt
+  bankName      String?  @map("bank_name")
+  accountNumber String?  @map("account_number")
+  accountName   String?  @map("account_name")
+  updatedById   String?  @map("updated_by_id") @db.Uuid
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("registration_settings")
 }
 
 // -----------------------------------------------------------------------------

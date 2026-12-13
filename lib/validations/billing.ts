@@ -92,6 +92,11 @@ export const publicTokenSchema = z.string().regex(/^[a-f0-9]{64}$/, "Invalid lin
 export const publicCheckoutSchema = z.object({
   token: publicTokenSchema,
   method: z.enum(GATEWAY_METHODS),
+  /** Where the gateway sends the parent back; only our own registration page is allowed. */
+  returnPath: z
+    .string()
+    .regex(/^\/daftar\/[a-f0-9]{64}$/)
+    .optional(),
 });
 
 const optionalDateKey = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().catch(undefined);

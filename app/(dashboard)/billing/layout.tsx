@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requirePagePermission } from "@/lib/auth/guards";
 
 const TABS = [
+  { href: "/billing/registrations", label: "Registrations" },
   { href: "/billing/invoices", label: "Invoices" },
   { href: "/billing/subscriptions", label: "Subscriptions" },
   { href: "/billing/payments", label: "Payments" },

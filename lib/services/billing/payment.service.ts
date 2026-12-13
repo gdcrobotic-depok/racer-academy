@@ -9,6 +9,7 @@ import { AppError, Errors } from "@/lib/utils/errors";
 import { formatIDR, toRupiah } from "@/lib/utils/money";
 import { cancelQueuedNotifications } from "@/lib/services/notifications/outbox.service";
 import { getActiveGateway, getGateway } from "@/lib/services/payments";
+import { markRegistrationPaidForInvoice } from "@/lib/services/registration/registration-hooks";
 import { GatewayError, type GatewayProvider, type GatewayStatus } from "@/lib/services/payments/types";
 import { enqueuePaymentReceived } from "./billing-notifications";
 import { outstandingOf, statusForBalance } from "./invoice-math";
@@ -81,6 +82,7 @@ async function creditInvoice(tx: Db, input: { invoiceId: string; paymentId: stri
   });
 
   if (status === "PAID") {
+    await markRegistrationPaidForInvoice(tx, input.invoiceId, input.paidAt);
     await cancelQueuedNotifications(tx, "Invoice", input.invoiceId, ["INVOICE_DUE_SOON", "INVOICE_OVERDUE"]);
     await tx.payment.updateMany({
       where: { invoiceId: input.invoiceId, status: "PENDING", id: { not: input.paymentId } },

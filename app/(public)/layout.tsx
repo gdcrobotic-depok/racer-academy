@@ -15,6 +15,9 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
             <Button asChild variant="ghost" size="sm">
               <Link href="/#kelas">Kelas</Link>
             </Button>
+            <Button asChild variant="outline" size="sm">
+              <Link href="/daftar">Daftar Kelas</Link>
+            </Button>
             <Button asChild size="sm">
               <Link href="/free-trial">Free Trial</Link>
             </Button>

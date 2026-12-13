@@ -17,6 +17,7 @@ import {
   Receipt,
   School,
   Settings,
+  UserPlus,
   Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
@@ -38,6 +39,7 @@ const ICONS = {
   settings: Settings,
   teach: Presentation,
   inbox: MessageCircle,
+  registrations: UserPlus,
 } as const;
 
 /** Vertical on desktop, horizontal scroller on mobile. Items are pre-filtered by permission on the server. */

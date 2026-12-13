@@ -15,9 +15,10 @@ const shortLabel = (key: string) =>
  * Issues the next invoice for one subscription if it is due (period starts within
  * BILL_AHEAD_DAYS). Safe to call repeatedly: the subscription row is locked and an
  * invoice for the same period is never created twice (also a DB unique key).
- * Returns null when nothing was due.
+ * Returns null when nothing was due. `force` bills the next period even when it starts
+ * later than the bill-ahead window (online registration pays the first period up front).
  */
-export async function billSubscription(tx: Db, subscriptionId: string, opts: { today?: string } = {}) {
+export async function billSubscription(tx: Db, subscriptionId: string, opts: { today?: string; force?: boolean } = {}) {
   await tx.$queryRaw`select id from subscriptions where id = ${subscriptionId}::uuid for update`;
 
   const sub = await tx.subscription.findUnique({
@@ -52,7 +53,7 @@ export async function billSubscription(tx: Db, subscriptionId: string, opts: { t
 
   const today = opts.today ?? dateKeyInZone(new Date(), sub.enrollment.batch.branch.timezone);
   const start = dateKeyOfDateColumn(sub.nextBillingDate);
-  if (start > addDaysToKey(today, BILL_AHEAD_DAYS)) return null;
+  if (!opts.force && start > addDaysToKey(today, BILL_AHEAD_DAYS)) return null;
 
   const endKey = sub.endDate ? dateKeyOfDateColumn(sub.endDate) : null;
   if (endKey && start > endKey) {

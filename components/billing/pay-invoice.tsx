@@ -17,13 +17,24 @@ const ICON: Record<GatewayMethodValue, typeof QrCode> = {
   CREDIT_CARD: CreditCard,
 };
 
-export function PayInvoice({ token, amount }: { token: string; amount: number }) {
+export function PayInvoice({
+  token,
+  amount,
+  returnPath,
+  title = "Pilih metode pembayaran",
+}: {
+  token: string;
+  amount: number;
+  /** Page the gateway returns to (default: this invoice's /pay page). */
+  returnPath?: string;
+  title?: string;
+}) {
   const [method, setMethod] = useState<GatewayMethodValue>("QRIS");
   const [pending, startTransition] = useTransition();
 
   const pay = () =>
     startTransition(async () => {
-      const result = await startPublicCheckoutAction({ token, method });
+      const result = await startPublicCheckoutAction({ token, method, returnPath });
       if (!result.ok) {
         toast.error(result.error.message);
         return;
@@ -34,7 +45,7 @@ export function PayInvoice({ token, amount }: { token: string; amount: number })
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Pilih metode pembayaran</CardTitle>
+        <CardTitle>{title}</CardTitle>
       </CardHeader>
       <CardContent className="grid gap-4">
         <div role="radiogroup" aria-label="Metode pembayaran" className="grid gap-2">

@@ -114,6 +114,29 @@ by `/api/cron/generate-sessions`.
   choose success, failure or expiry. The result goes through the same processing as a real webhook. The
   mock provider is rejected in production.
 
+## Online class registration (`/daftar`)
+
+- **Form:** parents enter their name, phone (WhatsApp), optional email, the child's name and age, then pick
+  one of the classes currently taking students and a price plan. A class is listed when its batch is
+  planned, open or ongoing, isn't a school-contract class, has a free seat, and its course has an active plan.
+  Only classes that fit the child's age are shown, and the server checks this again.
+- **On submit**, in one transaction: the guardian (re-used when the same name and number already exist in
+  the branch), the student (*inactive* until paid), the enrolment (holds the seat), the subscription and the
+  first invoice (including the registration fee). The parent lands on `/daftar/<token>`, which shows the
+  bill and the payment options. Issuing the invoice sends the usual invoice WhatsApp with the pay link.
+- **Paying online** uses the same gateway checkout as `/pay/<token>` and returns to the registration page.
+  While `PAYMENT_PROVIDER=mock` on a deployed server, the online option is hidden, because anyone could
+  mark the bill paid through the mock checkout.
+- **Manual transfer:** the parent transfers to the account set under **Billing → Registrations** (super
+  admin), then uploads the proof (JPG/PNG/WEBP/PDF, max 5 MB, type checked from the file's bytes). Files go
+  to `$RACER_DATA_DIR/proofs` (default `/var/www/racer-data/proofs`), outside the app folder.
+- **Verifying** (`/billing/registrations`, billing:write): open the registration, view the proof, then
+  **Approve** (records a bank-transfer payment for the outstanding balance) or **Reject** with a reason the
+  parent sees. Once the invoice is paid, by either route, the registration becomes *paid* and the student
+  *active*. **Cancel** voids the unpaid invoice and withdraws the enrolment to free the seat.
+- **Smoke test:** `npx tsx --conditions=react-server deploy/registration-smoke.ts` on the server runs the
+  whole flow against the database and rolls everything back.
+
 ## Accounting (`/finance`, SUPER_ADMIN and FINANCE only)
 
 - **The ledger is built from documents.** Invoices, payments, refunds, voids and expenses are posted

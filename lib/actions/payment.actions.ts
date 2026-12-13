@@ -30,7 +30,7 @@ export async function startPublicCheckoutAction(input: unknown): Promise<ActionR
     const { redirectUrl } = await startGatewayCheckout({
       invoiceId: invoice.id,
       method: data.method,
-      returnUrl: `${env.APP_URL}/pay/${data.token}?status=return`,
+      returnUrl: `${env.APP_URL}${data.returnPath ?? `/pay/${data.token}`}?status=return`,
     });
     if (!redirectUrl) throw new AppError("CONFLICT", "Gateway pembayaran tidak mengembalikan tautan. Coba lagi.");
     return { redirectUrl };
